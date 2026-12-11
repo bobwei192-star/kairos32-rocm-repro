@@ -1,0 +1,9 @@
+{
+  "expected_tensors": 1965,
+  "checkpoint_tensors": 1965,
+  "expected_parameters": 5403452192,
+  "checkpoint_parameters": 5403452192,
+  "missing": [],
+  "unexpected": [],
+  "shape_mismatches": []
+}

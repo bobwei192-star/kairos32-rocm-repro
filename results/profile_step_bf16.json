@@ -1,0 +1,12 @@
+{
+  "dtype": "bfloat16",
+  "frames": 9,
+  "video_forward_with_cache_s": 0.5099834550055675,
+  "action_forward_s": 0.042588362004607916,
+  "joint_step_estimate_s": 0.5525718170101754,
+  "gdn_python_reference_single_layer_s": 0.0814896400552243,
+  "gdn_python_reference_estimated_total_s": 0.6519171204417944,
+  "gdn_fla_kernel_single_layer_s": 0.0017104069702327251,
+  "gdn_fla_kernel_estimated_total_s": 0.013683255761861801,
+  "gdn_speedup_python_to_fla": 47.64342140405127
+}

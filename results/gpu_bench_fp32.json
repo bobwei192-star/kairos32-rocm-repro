@@ -1,0 +1,30 @@
+{
+  "device": "_CudaDeviceProperties(name='AMD Radeon 8060S Graphics', major=11, minor=5, gcnArchName='gfx1151', total_memory=62061MB, multi_processor_count=20, uuid=58580000-0000-0000-0000-000000000000, pci_bus_id=197, pci_device_id=0, pci_domain_id=0, L2_cache_size=2MB)",
+  "gcnArchName": "gfx1151",
+  "dtype": "float32",
+  "steps": 5,
+  "shapes": {
+    "channels": 48,
+    "latent_h": 16,
+    "latent_w": 28,
+    "history_frames": 1,
+    "future_frames": 1,
+    "context_tokens": 64,
+    "action_horizon": 8
+  },
+  "load_seconds": 4.841866339033004,
+  "first_run_seconds": 6.744023628998548,
+  "repeat_seconds": [
+    6.146005650982261,
+    6.16661903396016
+  ],
+  "median_seconds": 6.16661903396016,
+  "throughput_action_cycles_per_s": 0.1621634147484877,
+  "gpu_total_bytes": 65076559872,
+  "gpu_free_before_bytes": 65072324608,
+  "gpu_free_after_bytes": 42329231360,
+  "peak_allocated_bytes": 22292762624,
+  "output_latent_norm": 223.00926208496094,
+  "output_real_norm": 96.64903259277344,
+  "finite": true
+}

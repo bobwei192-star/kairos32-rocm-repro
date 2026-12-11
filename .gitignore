@@ -1,0 +1,12 @@
+# Model weights are re-downloadable from ModelScope (see README); too large for git.
+checkpoints/
+# Reference copies of upstream repos (Wan2.2 etc.) — third-party code, not part of this work.
+upstream/
+# Internal PR drafting notes; the published PR is assembled from README + results.
+PR_DRAFT.md
+# Raw decoded frame tensors (multi-MB binaries); JSON reports carry the evidence.
+results/*.frames.pt
+__pycache__/
+*.pyc
+.pytest_cache/
+venv/

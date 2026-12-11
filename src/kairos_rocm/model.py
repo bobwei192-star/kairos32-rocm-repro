@@ -1,0 +1,494 @@
+"""Checkpoint-shaped Kairos 3.2 Video/Action DiT, without CUDA-only imports."""
+
+import math
+from typing import Optional
+
+import torch
+from torch import nn
+
+from .primitives import (
+    Attention,
+    GatedDeltaNet,
+    apply_rope,
+    modulate,
+    precompute_freqs,
+    precompute_freqs_3d,
+    sinusoidal_embedding,
+)
+from .primitives import _FLEX_AVAILABLE as _FLEX_OK
+
+# flex wins only at long sequences; crossover between measured points
+# 1950 (slower) and 8190 (faster) tokens, exact value unmeasured.
+_FLEX_MIN_TOKENS = 4096
+
+BENCHMARKS = ("libero", "libero_plus", "robocasa50", "robodojo", "robotwin", "simple")
+VIDEO_SETTINGS = tuple(
+    setting for _ in range(8) for setting in ("SWA", "SWA", "DSWA", "GATED")
+)
+
+
+def build_video_masks(
+    frames: int,
+    tokens_per_frame: int,
+    history_frames: int,
+    window_size: int,
+    dilated_length: int,
+    device: torch.device,
+) -> dict:
+    """Official SWA/DSWA masks as flex BlockMasks on GPU (banded compute)
+    or dense bool masks elsewhere.  Both encode the official history rule:
+    history queries never see future keys.
+
+    flex wins only at long L (measured: neutral at 1008 tokens, ~3% slower
+    at 1950, 22% faster at 8190), so it is gated at >= _FLEX_MIN_TOKENS; the
+    exact crossover is unmeasured.
+    """
+    length = frames * tokens_per_frame
+    bool_masks = {
+        setting: video_attention_mask(
+            frames, tokens_per_frame, history_frames, setting,
+            window_size, dilated_length, device,
+        )
+        for setting in ("SWA", "DSWA")
+    }
+    if not (_FLEX_OK and device.type == "cuda" and length >= _FLEX_MIN_TOKENS):
+        return bool_masks
+    from torch.nn.attention.flex_attention import create_block_mask
+
+    frame_ids = torch.arange(length, device=device) // tokens_per_frame
+    history_tokens = min(history_frames * tokens_per_frame, length)
+
+    def swa(_b, _h, qi, ki):
+        visible = (frame_ids[qi] - frame_ids[ki]).abs() < window_size
+        if history_tokens:
+            visible = visible & ~((qi < history_tokens) & (ki >= history_tokens))
+        return visible
+
+    def dswa(_b, _h, qi, ki):
+        difference = frame_ids[ki] - frame_ids[qi]
+        visible = (difference % dilated_length == 0) & (
+            (difference // dilated_length).abs() < window_size
+        )
+        if history_tokens:
+            visible = visible & ~((qi < history_tokens) & (ki >= history_tokens))
+        return visible
+
+    return {
+        "SWA": create_block_mask(swa, None, None, length, length, device=device),
+        "DSWA": create_block_mask(dswa, None, None, length, length, device=device),
+    }
+
+
+def normalize_context_mask(mask: Optional[torch.Tensor]) -> Optional[torch.Tensor]:
+    if mask is None:
+        return None
+    if mask.ndim == 2:
+        return mask[:, None, None, :]
+    if mask.ndim != 4:
+        raise ValueError(f"context_mask must have 2 or 4 dimensions, got {mask.shape}")
+    return mask
+
+
+def video_attention_mask(
+    frames: int,
+    tokens_per_frame: int,
+    history_frames: int,
+    mode: str,
+    window_size: int = 3,
+    dilated_length: int = 4,
+    device: Optional[torch.device] = None,
+) -> torch.Tensor:
+    """Reference mask from official mot_mask_utils.py::_build_mot_mask_mod."""
+    length = frames * tokens_per_frame
+    q_frame = torch.arange(frames, device=device)[:, None].expand(frames, tokens_per_frame).reshape(-1)
+    k_frame = q_frame[:, None]
+    kv_frame = q_frame[None, :]
+    q_idx = torch.arange(length, device=device)[:, None]
+    kv_idx = torch.arange(length, device=device)[None, :]
+    if mode == "FA":
+        visible = torch.ones(length, length, dtype=torch.bool, device=device)
+    elif mode == "SWA":
+        visible = (q_frame[:, None] - kv_frame[None, :]).abs() < window_size
+    elif mode == "DSWA":
+        difference = kv_frame[None, :] - q_frame[:, None]
+        visible = (difference % dilated_length == 0) & (
+            (difference // dilated_length).abs() < window_size
+        )
+    else:
+        raise ValueError(mode)
+    history_tokens = min(history_frames * tokens_per_frame, length)
+    if history_tokens:
+        visible &= ~((q_idx < history_tokens) & (kv_idx >= history_tokens))
+    return visible
+
+
+class DiTBlock(nn.Module):
+    def __init__(
+        self,
+        dim: int,
+        attn_hidden_dim: int,
+        num_heads: int,
+        ffn_dim: int,
+        setting: str,
+        eps: float = 1e-6,
+        window_size: int = 3,
+        dilated_length: int = 4,
+        dual_ffn: bool = False,
+    ):
+        super().__init__()
+        self.setting = setting
+        self.dual_ffn = dual_ffn
+        self.use_linear_attn = setting == "GATED"
+        if self.use_linear_attn:
+            self.gated_delta = GatedDeltaNet(dim, num_heads, eps)
+        else:
+            self.self_attn = Attention(dim, attn_hidden_dim, num_heads, eps)
+        self.cross_attn = Attention(dim, attn_hidden_dim, num_heads, eps)
+        self.self_attn_norm = nn.LayerNorm(dim, eps=eps, elementwise_affine=False)
+        self.cross_attn_norm = nn.LayerNorm(dim, eps=eps)
+        self.ffn_norm = nn.LayerNorm(dim, eps=eps, elementwise_affine=False)
+        if dual_ffn:
+            self.ffn_latent = nn.Sequential(nn.Linear(dim, ffn_dim), nn.SiLU(), nn.Linear(ffn_dim, dim))
+            self.ffn_real = nn.Sequential(nn.Linear(dim, ffn_dim), nn.SiLU(), nn.Linear(ffn_dim, dim))
+        else:
+            self.ffn = nn.Sequential(nn.Linear(dim, ffn_dim), nn.SiLU(), nn.Linear(ffn_dim, dim))
+        self.modulation = nn.Parameter(torch.empty(1, 6, dim))
+        nn.init.normal_(self.modulation, std=dim**-0.5)
+
+    def project(
+        self, x: torch.Tensor, freqs: torch.Tensor, t_mod: torch.Tensor
+    ) -> tuple[torch.Tensor, ...]:
+        has_sequence = t_mod.ndim == 4
+        values = (self.modulation + t_mod).chunk(6, dim=2 if has_sequence else 1)
+        if has_sequence:
+            values = tuple(value.squeeze(2) for value in values)
+        scale_msa, shift_msa, gate_msa, scale_mlp, shift_mlp, gate_mlp = values
+        normalized = modulate(self.self_attn_norm(x), shift_msa, scale_msa)
+        if self.use_linear_attn:
+            q = k = v = None
+            gated_out = self.gated_delta(normalized)
+        else:
+            q, k, v = self.self_attn.project_qkv(normalized, freqs)
+            gated_out = None
+        return x, q, k, v, gate_msa, shift_mlp, scale_mlp, gate_mlp, gated_out
+
+    def finish(
+        self,
+        residual: torch.Tensor,
+        attention_out: torch.Tensor,
+        gate_msa: torch.Tensor,
+        shift_mlp: torch.Tensor,
+        scale_mlp: torch.Tensor,
+        gate_mlp: torch.Tensor,
+        context: torch.Tensor,
+        context_mask: Optional[torch.Tensor],
+        flow: str = "video",
+    ) -> torch.Tensor:
+        if not self.use_linear_attn:
+            attention_out = self.self_attn.o(attention_out)
+        x = residual + gate_msa * attention_out
+        q = self.cross_attn.norm_q(self.cross_attn.q(self.cross_attn_norm(x)))
+        k = self.cross_attn.norm_k(self.cross_attn.k(context))
+        v = self.cross_attn.v(context)
+        x = x + self.cross_attn.o(Attention.attend(q, k, v, self.cross_attn.num_heads, context_mask))
+        normalized = modulate(self.ffn_norm(x), shift_mlp, scale_mlp)
+        ffn = self.ffn_real if flow == "real" else self.ffn_latent if flow == "latent" else self.ffn
+        return x + gate_mlp * ffn(normalized)
+
+
+class BenchmarkLinear(nn.Linear):
+    """Default linear plus checkpoint's real.benchmark_* variants."""
+
+    def __init__(self, in_features: int, out_features: int, names: tuple[str, ...], child_name: str = "benchmark_encoders"):
+        super().__init__(in_features, out_features)
+        variants = {name: nn.Linear(in_features, out_features) for name in names}
+        self.add_module(child_name, nn.ModuleDict(variants))
+        self.child_name = child_name
+
+    def benchmark(self, name: Optional[str]) -> nn.Linear:
+        return self if name is None else getattr(self, self.child_name)[name]
+
+
+class BenchmarkProprio(nn.Sequential):
+    def __init__(self, proprio_dim: int, text_dim: int, names: tuple[str, ...]):
+        super().__init__(nn.Linear(proprio_dim, text_dim), nn.SiLU(), nn.Linear(text_dim, text_dim))
+        self.benchmark_encoders = nn.ModuleDict({
+            name: nn.Sequential(nn.Linear(proprio_dim, text_dim), nn.SiLU(), nn.Linear(text_dim, text_dim))
+            for name in names
+        })
+
+    def benchmark(self, name: Optional[str]) -> nn.Sequential:
+        return self if name is None else self.benchmark_encoders[name]
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # nn.Sequential would also iterate benchmark_encoders, so call only the default stack.
+        return nn.Sequential(*list(self)[:3])(x)
+
+
+class TextTimeEmbedding(nn.Module):
+    def __init__(self, dim: int, text_dim: int, freq_dim: int = 256):
+        super().__init__()
+        self.dim = dim
+        self.text_embedding = nn.Sequential(nn.Linear(text_dim, dim), nn.SiLU(), nn.Linear(dim, dim))
+        self.time_embedding = nn.Sequential(nn.Linear(freq_dim, dim), nn.SiLU(), nn.Linear(dim, dim))
+        self.time_projection = nn.Sequential(nn.SiLU(), nn.Linear(dim, dim * 6))
+
+    def context(self, text: torch.Tensor) -> torch.Tensor:
+        return self.text_embedding(text)
+
+    def modulation(self, timestep: torch.Tensor) -> torch.Tensor:
+        t = self.time_projection(self.time_embedding(sinusoidal_embedding(256, timestep))).unflatten(-1, (6, self.dim))
+
+
+class VideoDiT(nn.Module):
+    def __init__(
+        self,
+        dim: int = 2560,
+        ffn_dim: int = 10240,
+        text_dim: int = 4096,
+        freq_dim: int = 256,
+        num_heads: int = 20,
+        num_layers: int = 32,
+        patch_size: tuple[int, int, int] = (1, 2, 2),
+        in_dim: int = 48,
+        out_dim: int = 48,
+        eps: float = 1e-6,
+        window_size: int = 3,
+        dilated_length: int = 4,
+    ):
+        super().__init__()
+        self.dim, self.num_heads, self.patch_size = dim, num_heads, patch_size
+        self.window_size, self.dilated_length = window_size, dilated_length
+        self.patch_embedding = nn.Conv3d(in_dim, dim, patch_size, stride=patch_size)
+        embeddings = TextTimeEmbedding(dim, text_dim, freq_dim)
+        self.text_embedding = embeddings.text_embedding
+        self.time_embedding = embeddings.time_embedding
+        self.time_projection = embeddings.time_projection
+        self.blocks = nn.ModuleList(
+            DiTBlock(dim, dim, num_heads, ffn_dim, setting, eps, window_size, dilated_length)
+            for setting in VIDEO_SETTINGS[:num_layers]
+        )
+        self.head = Head(dim, out_dim, patch_size, eps)
+
+    def rope(self, frames: int, height: int, width: int, device: torch.device) -> torch.Tensor:
+        f, h, w = (frequency[:maximum] for frequency, maximum in zip(
+            precompute_freqs_3d(self.dim // self.num_heads), (frames, height, width)
+        ))
+        f = f.view(frames, 1, 1, -1).expand(frames, height, width, -1)
+        h = h.view(1, height, 1, -1).expand(frames, height, width, -1)
+        w = w.view(1, 1, width, -1).expand(frames, height, width, -1)
+        return torch.cat((f, h, w), -1).reshape(frames * height * width, 1, -1).to(device)
+
+    def build_masks(self, frames: int, tokens_per_frame: int, history_frames: int) -> dict:
+        """Pre-build SWA/DSWA masks for reuse across denoise steps."""
+        device = next(self.parameters()).device
+        return build_video_masks(
+            frames, tokens_per_frame, history_frames,
+            self.window_size, self.dilated_length, device,
+        )
+
+    def forward_with_cache(
+        self,
+        latents: torch.Tensor,
+        history_frames: int,
+        context: torch.Tensor,
+        context_mask: Optional[torch.Tensor] = None,
+        future_timestep: float = 1000.0,
+        masks: Optional[dict] = None,
+    ) -> tuple[list[dict], torch.Tensor]:
+        """One joint forward: per-token timestep, returns K/V cache + velocity.
+
+        History tokens carry t=0 (clean); future tokens carry future_timestep
+        (official seperated_timestep with fuse_vae_embedding_in_latents=True).
+        The velocity is head-projected and unpatchified back to latent shape,
+        matching official mot_post_video_dit.  `masks` (SWA/DSWA dict) may be
+        pre-built and reused across denoise steps; it is built on demand
+        otherwise.
+        """
+        context_mask = normalize_context_mask(context_mask)
+        x = self.patch_embedding(latents)
+        frames, height, width = x.shape[2:]
+        x = x.flatten(2).transpose(1, 2)
+        tokens_per_frame = height * width
+        token_t = torch.zeros(x.shape[1], device=x.device, dtype=x.dtype)
+        if history_frames < frames:
+            token_t[history_frames * tokens_per_frame:] = future_timestep
+        t = self.time_embedding(sinusoidal_embedding(256, token_t)).unsqueeze(0)
+        t_mod = self.time_projection(t).unflatten(2, (6, self.dim))
+        text = self.text_embedding(context)
+        freqs = self.rope(frames, height, width, x.device)
+        if masks is None:
+            masks = build_video_masks(
+                frames, tokens_per_frame, history_frames,
+                self.window_size, self.dilated_length, x.device,
+            )
+        cache = []
+        for block in self.blocks:
+            residual, q, k, v, gate, shift, scale, gate_mlp, gated = block.project(x, freqs, t_mod)
+            if block.setting in masks:
+                out = Attention.attend(q, k, v, self.num_heads, masks[block.setting])
+                cache.append({"k": k, "v": v})
+            else:
+                out = gated
+                cache.append(None)
+            x = block.finish(residual, out, gate, shift, scale, gate_mlp, text, context_mask)
+        velocity = self.head(x, t)
+        velocity = self.head.unpatchify(velocity, (frames, height, width))
+        return cache, velocity
+
+    def prefill(
+        self,
+        latents: torch.Tensor,
+        history_frames: int,
+        context: torch.Tensor,
+        context_mask: Optional[torch.Tensor] = None,
+        future_timestep: float = 1000.0,
+    ) -> list[dict]:
+        """One clean-history/noisy-future prefill; retain every layer's K/V."""
+        return self.forward_with_cache(
+            latents, history_frames, context, context_mask, future_timestep
+        )[0]
+
+    def predict(
+        self, latents: torch.Tensor, history_frames: int, context: torch.Tensor,
+        context_mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        context_mask = normalize_context_mask(context_mask)
+        x = self.patch_embedding(latents)
+        frames, height, width = x.shape[2:]
+        x = x.flatten(2).transpose(1, 2)
+        t = self.time_embedding(sinusoidal_embedding(256, torch.zeros(x.shape[1], device=x.device, dtype=x.dtype))).unsqueeze(0)
+        t_mod = self.time_projection(t).unflatten(2, (6, self.dim))
+        text = self.text_embedding(context)
+        freqs = self.rope(frames, height, width, x.device)
+        masks = build_video_masks(
+            frames, height * width, history_frames,
+            self.window_size, self.dilated_length, x.device,
+        )
+        for block in self.blocks:
+            residual, q, k, v, gate, shift, scale, gate_mlp, gated = block.project(x, freqs, t_mod)
+            if block.setting == "GATED":
+                out = gated
+            else:
+                out = Attention.attend(q, k, v, self.num_heads, masks[block.setting])
+            x = block.finish(residual, out, gate, shift, scale, gate_mlp, text, context_mask)
+        return self.head.unpatchify(self.head(x, t), (frames, height, width))
+
+
+class Head(nn.Module):
+    def __init__(self, dim: int, out_dim: int, patch_size: tuple[int, int, int], eps: float):
+        super().__init__()
+        self.patch_size = patch_size
+        self.norm = nn.LayerNorm(dim, eps=eps, elementwise_affine=False)
+        self.head = nn.Linear(dim, out_dim * math.prod(patch_size))
+        self.modulation = nn.Parameter(torch.empty(1, 2, dim))
+        nn.init.normal_(self.modulation, std=dim**-0.5)
+
+    def forward(self, x: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
+        # Official kairos_dit_v2.Head: t is the pre-projection time embedding,
+        # [1, L, dim] per token or [1, dim] scalar.
+        if t.ndim == 3:
+            shift, scale = (self.modulation.unsqueeze(0) + t.unsqueeze(2)).chunk(2, dim=2)
+            return self.head(self.norm(x) * (1 + scale.squeeze(2)) + shift.squeeze(2))
+        shift, scale = (self.modulation + t).chunk(2, dim=1)
+        return self.head(self.norm(x) * (1 + scale) + shift)
+
+    def unpatchify(self, tokens: torch.Tensor, grid: tuple[int, int, int]) -> torch.Tensor:
+        # tokens: [B, f*h*w, c*pf*ph*pw] -> [B, c, f*pf, h*ph, w*pw]
+        b = tokens.shape[0]
+        f, h, w = grid
+        pf, ph, pw = self.patch_size
+        c = tokens.shape[-1] // (pf * ph * pw)
+        x = tokens.reshape(b, f, h, w, c, pf, ph, pw).permute(0, 4, 1, 5, 2, 6, 3, 7)
+        return x.reshape(b, c, f * pf, h * ph, w * pw)
+
+
+class ActionDiT(nn.Module):
+    def __init__(
+        self, dim: int = 1024, attn_hidden_dim: int = 2560, text_dim: int = 4096,
+        freq_dim: int = 256, num_heads: int = 20, num_layers: int = 32,
+        ffn_dim: int = 4096, latent_dim: int = 32, real_dim: int = 256,
+        proprio_dim: int = 256, eps: float = 1e-6,
+    ):
+        super().__init__()
+        self.dim, self.num_heads = dim, num_heads
+        self.attn_hidden_dim = attn_hidden_dim
+        self.action_encoder_latent = nn.Linear(latent_dim, dim)
+        self.action_encoder_real = BenchmarkLinear(real_dim, dim, BENCHMARKS)
+        self.proprio_encoder = BenchmarkProprio(proprio_dim, text_dim, BENCHMARKS)
+        embeddings = TextTimeEmbedding(dim, text_dim, freq_dim)
+        self.text_embedding = embeddings.text_embedding
+        self.time_embedding = embeddings.time_embedding
+        self.time_projection = embeddings.time_projection
+        self.blocks = nn.ModuleList(
+            DiTBlock(dim, attn_hidden_dim, num_heads, ffn_dim, "FA", eps, dual_ffn=True)
+            for _ in range(num_layers)
+        )
+        self.head_latent = nn.Linear(dim, latent_dim)
+        self.head_real = BenchmarkLinear(dim, real_dim, BENCHMARKS, "benchmark_heads")
+
+    def rope(self, length: int, device: torch.device) -> torch.Tensor:
+        # Official code recomputes RoPE tables per forward and never registers
+        # them as buffers; keeping that contract avoids dtype-cast corruption.
+        freqs = precompute_freqs(self.attn_hidden_dim // self.num_heads)
+        return freqs[:length].view(length, 1, -1).to(device)
+
+    def forward(
+        self, latent: torch.Tensor, real: torch.Tensor, timestep: torch.Tensor,
+        context: torch.Tensor, context_mask: Optional[torch.Tensor],
+        proprio: torch.Tensor, video_cache: list[dict], benchmark: Optional[str] = None,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Joint dual-flow update using cached video K/V.
+
+        Token order is [latent flow, real flow].  Video cannot see actions;
+        latent can see video+latent; real can see video+latent+real.
+        """
+        if len(video_cache) != len(self.blocks):
+            raise ValueError(f"Expected {len(self.blocks)} cache slots, got {len(video_cache)}")
+        context_mask = normalize_context_mask(context_mask)
+        latent_tokens = self.action_encoder_latent(latent)
+        real_encoder = self.action_encoder_real.benchmark(benchmark)
+        real_tokens = real_encoder(real)
+        x = torch.cat((latent_tokens, real_tokens), dim=1)
+        latent_length = latent.shape[1]
+        freqs = self.rope(x.shape[1], x.device)
+        t = self.time_projection(self.time_embedding(sinusoidal_embedding(256, timestep))).unflatten(-1, (6, self.dim))
+        if proprio is not None:
+            if proprio.ndim == 2:
+                proprio = proprio.unsqueeze(1)
+            proprio_encoder = self.proprio_encoder.benchmark(benchmark)
+            # Match Kairos' RobotStateEncodeToContext: append in text_dim, then embed.
+            proprio_tokens = proprio_encoder(proprio)
+            context = torch.cat((context, proprio_tokens), dim=1)
+            if context_mask is not None:
+                context_mask = torch.cat((context_mask, torch.ones(
+                    proprio_tokens.shape[0], 1, 1, proprio_tokens.shape[1], dtype=torch.bool, device=x.device
+                )), dim=3)
+        text = self.text_embedding(context)
+        n = x.shape[1]
+        visible = torch.ones(n, n, dtype=torch.bool, device=x.device)
+        visible[latent_length:, :latent_length] = False
+        for layer, (block, cached) in enumerate(zip(self.blocks, video_cache)):
+            residual, q, k, v, gate, shift, scale, gate_mlp, _ = block.project(x, freqs, t)
+            if cached is None:
+                # Video GATED layer: action branch attends only within actions.
+                out = Attention.attend(q, k, v, self.num_heads, visible)
+            else:
+                k_all = torch.cat((cached["k"], k), dim=1)
+                v_all = torch.cat((cached["v"], v), dim=1)
+                # Cached video is visible to both action flows.
+                full_mask = torch.cat((
+                    torch.ones(n, cached["k"].shape[1], dtype=torch.bool, device=x.device), visible
+                ), dim=1)
+                out = Attention.attend(q, k_all, v_all, self.num_heads, full_mask)
+            x_latent = block.finish(
+                residual[:, :latent_length], out[:, :latent_length], gate, shift, scale,
+                gate_mlp, text, context_mask, "latent",
+            )
+            x_real = block.finish(
+                residual[:, latent_length:], out[:, latent_length:], gate, shift, scale,
+                gate_mlp, text, context_mask, "real",
+            )
+            x = torch.cat((x_latent, x_real), dim=1)
+        head_real = self.head_real.benchmark(benchmark)
+        return self.head_latent(x[:, :latent_length]), head_real(x[:, latent_length:])

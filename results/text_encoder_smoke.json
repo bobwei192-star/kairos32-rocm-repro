@@ -1,0 +1,16 @@
+{
+  "model_dir": "/home/aaa/kairos32-rocm-repro/checkpoints/Qwen3.5-9B",
+  "dtype": "bfloat16",
+  "prompt": "Pick up the red block on the table and place it into the open drawer.",
+  "embeds_shape": [
+    1,
+    23,
+    4096
+  ],
+  "mask": null,
+  "load_seconds": 5.8533869159873575,
+  "encode_seconds": 2.2518674170132726,
+  "embed_norm": 606.36083984375,
+  "finite": true,
+  "start_idx": 97
+}

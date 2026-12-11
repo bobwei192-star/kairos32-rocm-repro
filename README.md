@@ -1,0 +1,84 @@
+# Kairos 3.2 ROCm 独立复现（gfx1151）
+
+这个仓库做一件事：在没有官方 3.2 推理代码的情况下（官方仓库缺失，见 [Issue #65](https://github.com/kairos-agi/kairos-sensenova/issues/65)），用独立 PyTorch/HIP 实现把官方权重 `Kairos3.2-WAM-14B-Generalist` 在 AMD Radeon 8060S（gfx1151）上跑通，并给出每个数字的来源和复现命令。你读完能知道：模型怎么跑起来的、每个性能数字在什么条件下测的、哪些结论有官方依据、哪些只是我们的实现选择。
+
+当前结果一句话：**bf16、5 步去噪下，9 帧小分辨率从 10.671s 优化到 3.015s（3.54×），官方 demo 规模（480×832、21 latent 帧、8190 token）单周期 39.17s，全程输出 finite，峰值显存 21.88GB / 62GB。**
+
+## 环境与组件
+
+- GPU：AMD Radeon 8060S（`gfx1151`），ROCm 10.2 PyTorch 2.14，虚拟环境 `/home/aaa/alpamayo2-edge-rocm-repro/venv-rocm10`。
+- 权重（全部 ModelScope 官方源，逐文件 SHA-256 对拍通过）：
+  - `Kairos3.2-WAM-14B-Generalist/model.safetensors`：21,614,051,064 B，SHA `652396a8…01d8`；
+  - `Qwen/Qwen3.5-9B` 四分片（文本编码器，官方契约：chat template → 最后一层 hidden states → 丢弃前 97 个模板 token）；
+  - `Wan-AI/Wan2.2-TI2V-5B/Wan2.2_VAE.pth`：2,818,839,170 B（选 VAE38 的依据 = 3.2 checkpoint `in_dim=48` + Wan2.2 VAE 官方仓库）。
+- 性能依赖：`flash-linear-attention==0.6.1`（官方同源 Triton kernel——上游直接 vendored 同一套算子于 `kairos/third_party/fla/`）；torch 自带 `flex_attention`。
+
+## 复现命令
+
+```bash
+# 结构对拍（1,965 张量零 missing/unexpected/shape mismatch）
+PYTHONPATH=src venv-rocm10/bin/python scripts/check_checkpoint.py results/checkpoint_header.json
+
+# 单元测试（8 项，含 FLA kernel 数值对拍、官方 scheduler 数值手算复核、CFG 契约）
+PYTHONPATH=src venv-rocm10/bin/python tests/test_primitives.py
+
+# GPU 基准（真实权重；形状契约写进 JSON）
+PYTHONPATH=src venv-rocm10/bin/python scripts/bench_gpu.py --checkpoint checkpoints/Kairos3.2-WAM-14B-Generalist/model.safetensors \
+  --output results/gpu_bench_bf16.json --dtype bfloat16 --latent-h 16 --latent-w 28 --history-frames 1 --future-frames 1 --steps 5 --repeats 3
+
+# 热点剖析 / 全组件端到端 / flex A-B 对拍
+PYTHONPATH=src venv-rocm10/bin/python scripts/profile_step.py
+PYTHONPATH=src venv-rocm10/bin/python scripts/e2e_real.py
+PYTHONPATH=src venv-rocm10/bin/python scripts/ab_flex_vs_sdpa.py
+```
+
+## 实现与官方契约对照
+
+| 我们的实现 | 官方依据（文件:行为上游仓库内路径） |
+|---|---|
+| 联合逐步去噪循环：每步 1 次 VideoDiT 前向（history token t=0 / future token t=当步）+ 1 次 joint ActionDiT（消费当步 video K/V），每步后 history 重钉 | `kairos/pipelines/kairos_embodied_wam_pipeline.py:323-450`（`infer_video_action_joint`）、`kairos/modules/dits/mot.py:1188` |
+| Video scheduler：`FlowMatchScheduler(shift=5, sigma_min=0, extra_one_step=True, exponential_shift=True, mu=1.609)`，`set_timesteps` 内按 token 数与 latent 帧数重算 shift | 同上 pipeline 42-70；`calculate_shift` 公式在 `kairos/modules/schedulers/flow_match.py` |
+| Action scheduler：平移版 `shift=5.0, sigma_min=0`；action 不做 CFG | 同上 |
+| Head 接收投影前 time embedding（per-token [1,L,dim] 或标量 [1,dim]） | `kairos/modules/dits/kairos_dit_v2.py:518-534` |
+| RoPE 频率按次现算、不注册 buffer（complex buffer 会被 `.to(dtype)` 砍虚部——我们踩过并修复的坑） | `kairos_dit_v2.py:715-730`（freqs 是普通属性） |
+| 文本编码：chat template → processor(padding right, max_length 1024) → `hidden_states[-1]` → 丢弃前 97 token | `kairos/modules/text_encoders/wan_video_text_encoder_qwen3_5.py`（`prompt_template_encode_start_idx=97` 默认值） |
+| GatedDeltaNet：`chunk_gated_delta_rule(q,k,v,g,beta, use_qk_l2norm_in_kernel=True)`，scale 走默认 `1/sqrt(256)`；g = `-exp(A_log)*softplus(a_proj(x)+dt_bias)` | `kairos/third_party/fla/layers/gated_deltanet.py:272-283`；`kairos_dit_v2.py:370` 构造 |
+| CFG：负向 pass 为纯视频前向、作用在步前 latents、`nega + cfg_scale*(posi−nega)`、action 不引导 | `kairos_embodied_wam_pipeline.py:380-400` |
+
+## 性能数据（bf16、真实权重、5 步、repeats 3 取中位数、seed=0，全部 finite）
+
+| 契约 | token | 起点（GDN python 递推 + SDPA） | 终版（FLA kernel + SDPA/flex） | 提升 |
+|---|---|---|---|---|
+| 2 latent 帧 ×16×28 | 224 | 2.79s | 0.994s | 2.81× |
+| 9 latent 帧 ×16×28 | 1,008 | 10.671s | 3.015s | 3.54× |
+| 480×832 ×5 latent 帧 | 1,950 | 21.03s | 6.055s | 3.47× |
+| 480×832 ×21 latent 帧（官方 demo 规模） | 8,190 | 未测 | 39.17s | — |
+
+两轮优化，机制各不相同：
+
+1. **GDN kernel 化（整体 2.8×–3.6×）**：GatedDeltaNet 的逐步 python 递推占 video 前向 38.8%（9 帧剖析：递推 0.773s / 前向 1.991s）。换成官方同源的 FLA Triton chunk kernel 后，单层从 0.0815s 降到 0.00171s（47.6×），占比降到 ~2.7%。我们的顺序 python 实现保留为对照基线，单元测试证明两者数值一致（rtol/atol 1e-2，含非零 g 的门控行为）。
+2. **flex_attention BlockMask（仅长序列）**：窗口注意力若用 SDPA + bool mask，仍会计算全部 O(L²) 分数。flex 的带状 BlockMask 实测在 8190 token 时把单周期从 47.80s 降到 39.17s；但短序列反而亏（1950 token 慢 3%），故加阈值 L≥4096，精确交叉点〔待实测〕。真实权重 A/B：step-0 速度场 norm 1500.0548 vs 1500.0656（相对差 ~7e-5）。
+
+## 边界与已知问题（读数字前必读）
+
+- **没有官方参考输出**：官方 3.2 推理仓库缺失，语义一致性只能做到「结构对拍 checkpoint + 契约逐条对官方 3.1 代码」。e2e 用的是合成渐变视频（本机无机器人数据集），画面纹理状不代表模型语义失效，但也不能证明语义正确。
+- 性能数字均未用 flash-attn/SageAttention；GDN state 走 float32、RoPE 走 float64 complex，这两处不随模型 dtype 缩。
+- flex/SDPA 阈值（4096）介于两个实测点之间，精确交叉点未测。
+- `causal_conv1d` 编译版未安装（ROCm 编译风险），FLA 的 PyTorch 回退足够。
+- CFG 只实现了官方非合并分支；`cfg_merge`（batch 翻倍合并 pass）未实现。
+- 所有 bench 的 repeats 输入 seed 固定，但跨运行输出 norm 会有波动（5 步采样对 ~1e-4 级 kernel 数值差混沌放大，A/B 实证见上）。
+
+## 自测问题（答不上来说明文档没写清楚，欢迎提 issue）
+
+1. 为什么 GDN 换 kernel 能提速 3×，而 flex 只在长序列有用？（提示：热点剖析的占比 vs 注意力的计算量随 L 的增长）
+2. 官方文本编码为什么要丢前 97 个 token？丢弃发生在哪一步之后？
+3. 一次 `predict_action` 调用里，SWA/DSWA mask 建了几次？为什么能复用？
+4. RoPE 注册成 complex buffer 会出什么问题？官方是怎么规避的？
+
+## 官方依据清单
+
+- [Kairos 3.2 官方权重 ModelScope 页](https://modelscope.cn/models/ACERobotics/Kairos3.2-WAM-14B-Generalist)（SHA 与 HF 模型卡一致）
+- [Kairos 官方仓库 main 分支](https://github.com/kairos-agi/kairos-sensenova)（3.1 推理代码 + vendored FLA；3.2 推理代码缺失见 [Issue #65](https://github.com/kairos-agi/kairos-sensenova/issues/65)）
+- [Qwen3.5-9B ModelScope 页](https://modelscope.cn/models/Qwen/Qwen3.5-9B)（四分片 SHA 清单）
+- [Wan2.2 TI2V-5B ModelScope 页](https://modelscope.cn/models/Wan-AI/Wan2.2-TI2V-5B)（VAE）
+- 本仓库 `results/*.json`：所有数字的原始测量文件；`progress.md`：全部过程的追加式记录（含失败与修正）。

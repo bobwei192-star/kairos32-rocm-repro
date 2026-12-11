@@ -1,0 +1,27 @@
+{
+  "vae_path": "/home/aaa/kairos32-rocm-repro/checkpoints/Wan2.2-TI2V-5B/Wan2.2_VAE.pth",
+  "dtype": "bfloat16",
+  "video_shape": [
+    3,
+    9,
+    256,
+    448
+  ],
+  "latent_shape": [
+    48,
+    3,
+    16,
+    28
+  ],
+  "decoded_shape": [
+    3,
+    9,
+    256,
+    448
+  ],
+  "load_seconds": 3.0713771609589458,
+  "encode_seconds": 6.626742399996147,
+  "decode_seconds": 42.99989292299142,
+  "latent_norm": 288.668212890625,
+  "finite": true
+}

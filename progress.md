@@ -1,0 +1,222 @@
+# Kairos 3.2 ROCm 复现进度（progress.md）
+
+追加式记录。每条包含时间、事实、证据/命令。未完成项不写“已完成”。
+
+## 2026-12-10 23:41 — 权重切换到 ModelScope，16 连接重试
+
+- ModelScope API 确认三个官方仓库存在且 SHA 一致：
+  - `ACERobotics/Kairos3.2-WAM-14B-Generalist/model.safetensors`：21,614,051,064 B，SHA-256 与 HF 模型卡相同。
+  - `Wan-AI/Wan2.2-TI2V-5B/Wan2.2_VAE.pth`：2,818,839,170 B。
+  - `Qwen/Qwen3.5-9B` 四个分片大小与 HF 一致。
+- 已停止旧 hf-mirror 的 aria2 任务（PID 2344795/2344802/2344812），未影响其他会话。
+- 新一轮 ModelScope 下载采用 aria2c `--max-connection-per-server=16 --split=16`，继续复用本次任务自己的断点文件；短暂 DNS 失败后 ModelScope 已恢复 200。
+- 截至停止前累计：Kairos 568 MB、VAE 515 MB、Qwen shard4 345 MB（`du -h` 实测）。
+
+## 2026-12-10 23:41 — checkpoint 结构对拍达到验收线
+
+- 命令：`PYTHONPATH=src venv/bin/python scripts/check_checkpoint.py results/checkpoint_header.json`
+- 结果：expected 1,965 / checkpoint 1,965；参数 5,403,452,192 / 5,403,452,192；missing=0、unexpected=0、shape_mismatch=0。
+- 过程修正：
+  - 文本/时间嵌入从嵌套 `embeddings.*` 改为 checkpoint 的顶层命名。
+  - Gated DeltaNet 按 3.2 实际权重放宽：key×2、value×4（例如 q/k [5120,2560]、v/g [10240,2560]、o_norm [512]）。
+  - 该对拍报告保存在 `results/checkpoint_mapping.json`。
+
+## 2026-12-10 23:41 — CPU 单元测试修复中
+
+- 手算 Delta Rule 测试已对上：`S = [[0],[3]]`，`q^T S = 0` 与参考实现一致。
+- Gated DeltaNet 与顺序参考实现对比已通过。
+- 小模型 Video prefill / Action 双流 forward 尚有一个 cross-attention mask 广播问题，修复后跑 `tests/test_primitives.py`。
+
+## 2026-12-11 00:01 — CPU 结构测试全部通过
+
+- 命令：`PYTHONPATH=src venv/bin/python tests/test_primitives.py`
+- 结果：`4 tests passed`。
+- 新增实现：
+  - `src/kairos_rocm/primitives.py`：RMSNorm、RoPE、SDPA Attention、FLA 兼容 ShortConvolution、Gated DeltaNet 顺序参考。
+  - `src/kairos_rocm/model.py`：VideoDiT / 双流 ActionDiT / 历史-未来 mask / benchmark 变体包装。
+  - `src/kairos_rocm/pipeline.py`：官方 FlowMatchScheduler 公式与 5 步动作采样入口。
+  - `scripts/load_checkpoint.py`：meta 初始化 + safetensors assign 加载。
+  - `scripts/bench_gpu.py`：HIP GPU 基准脚本，记录形状、dtype、耗时、峰值显存。
+- 过程修正：
+  - CrossAttention 的 K/V 必须来自 context，而不是动作/视频 token；这是官方 DiTBlock 语义。
+  - Video GATED 层不产生 action 可用的 softmax K/V；Action DiT 在这些层回退 action-only。
+  - Robot state 按 3.1 官方 `RobotStateEncodeToContext` 逻辑 append 到 context。
+- 下载状态（23:58 实测）：Qwen shard4 24% 且 3.5–4.0 MB/s；VAE 40% 约 0.38 MB/s；Kairos 6% 约 0.10 MB/s。已用 Clash 代理和 aria2 16 连接重试。
+
+## 2026-12-11 00:45 — Kairos 主权重与 VAE 完成并校验
+
+- Kairos `model.safetensors`：21,614,051,064 B，SHA-256 `652396a8493abbfeef1eb78972d67ec3d744f7c92839bbaeebca9e6f0aa501d8`，与模型卡一致。
+- Wan2.2 VAE `Wan2.2_VAE.pth`：2,818,839,170 B，SHA-256 `20eb789667fa5e60e7516bf509512f6cb61f01b0aa0695eadaea930c13892b36`（官方模型卡未提供该文件哈希，只记录文件级 SHA）。
+- Qwen：shard4 已完成；分片 1–3 正在 ModelScope 16 连接补齐；`tokenizer.json` 13MB 已补齐。
+- 真实 checkpoint CPU 加载成功：1,965 张量、5,403,452,192 参数、video 903 / action 1,062 张量，0.68s meta+assign 加载（`results/load_cpu_report.json`）。
+- GPU 首跑连续暴露 meta 非持久 buffer 问题：RoPE buffer 在 assign 加载后仍是 meta；已加 `realize_rope()` 并重试 FP32 benchmark。
+
+## 2026-12-11 01:05 — GPU FP32 全前向首次跑通，但发现并修复 RoPE buffer 被 dtype cast 破坏的 bug
+
+- 第三次 GPU FP32 benchmark（后台任务 `b0ucesag8`）exit 0，输出 finite：
+  - load 4.89s、first_run 4.41s、repeat [1.465s, 1.456s]、峰值显存 22.18GB、`finite: true`（`results/gpu_bench_fp32.json`，形状 1×48×(1+1)×16×28、context 64、horizon 8、5 步）。
+- **但该份数字作废（不作为有效性能数据）**：日志出现 `UserWarning: Casting complex values to real discards the imaginary part`（触发点 `torch/nn/modules/module.py:1374`，即 `Module.to()`）。定位到根因：我们在模型里把 RoPE 频率注册成 complex buffer，`KairosWAM.__init__` 的 `.to(dtype=float32)` 把 complex64 砍成实部，RoPE 退化为"只乘 cos 不旋转"。输出仍 finite，但语义是错的。
+- 修复（对齐官方语义）：官方 `kairos_dit_v2.py:123-131` 每次 forward 现算 RoPE（float64 polar → complex 乘法），**不注册任何 buffer**。据此删除 `VideoDiT._realize_rope/realize_rope` 与 `ActionDiT.rope_freqs` buffer，`ActionDiT.rope()` 改为按次现算；`KairosWAM` 不再调用 `realize_rope()`。
+- 修复后 `tests/test_primitives.py`：`4 tests passed`。
+- 经验记录（写 PR 用）：complex buffer + `.to(dtype)` 是隐形破坏点；非持久 buffer 在 meta+assign 加载后仍是 meta。两个坑都指向同一结论：跟随官方"频率现算"更安全。
+
+## 2026-12-11 01:15 — 修复后 GPU FP32 有效数据（首个可入档的实测）
+
+- 环境：AMD Radeon 8060S（gfx1151），ROCm 10.2 PyTorch 2.14，FP32，真实权重 `Kairos3.2-WAM-14B-Generalist`（21GB safetensors，SHA 已验）。
+- 形状契约：video latent 1×48×(1 history+1 future)×16×28，context 64 tokens，proprio 256，action horizon 8（latent 32 维 + real 256 维），FlowMatch 5 步。
+- 数据（`results/gpu_bench_fp32.json`）：
+  - cold load（meta+assign → GPU）：4.89s；
+  - first_run（含 kernel 预热）：2.29s；
+  - warm repeats：1.544s / 1.532s，中位数 1.544s（1 个 prefill + 5 个 action 去噪步 = 0.648 cycles/s）；
+  - 峰值显存 22.18GB / 62GB；
+  - 输出 finite ✓，latent norm 78.89 / real norm 610.60。
+- 复核说明：complex-cast 警告出现 0 次（grep 计数）；本组数字与坏 RoPE 版本的输出 norm 不同，证明旋转已生效。repeat 之间输入随机张量未固定 seed（形状一致，计时有效；输出 norm 不做跨次对比）。
+
+## 2026-12-11 01:25 — GPU BF16 有效数据（同一形状契约，仅 dtype 不同）
+
+- 对比契约：同权重文件、同形状（1×48×2×16×28、context 64、horizon 8）、同 5 步，仅 dtype 换 bfloat16。
+- 数据（`results/gpu_bench_bf16.json`）：
+  - load 4.81s；first_run 2.40s；warm repeats 0.717s / 0.711s，中位数 0.717s（1.394 cycles/s）。
+  - 相对 FP32（1.544s）：**2.15×**。
+  - 峰值显存 21.88GB（含 load 阶段 fp32 assign 峰值；bf16 常驻约一半），输出 finite ✓。
+- 边界：GDN 递推内部仍按 FLA 语义走 float32 state，RoPE 走 float64 complex；这两处不随模型 dtype 缩。complex-cast 警告 0 次。
+
+## 2026-12-11 01:40 — 9 帧 BF16 数据 + Qwen3.5 文本契约坐实 + VAE 类确认
+
+- 9 帧 BF16（`results/gpu_bench_bf16_9frames.json`）：latent 1×48×(1+8)×16×28，warm 中位数 2.454s（0.407 cycles/s），峰值显存 21.88GB，finite ✓。同 2 帧 0.717s → 帧数 4.5×，时延 3.4×（注意力/GDN 随 token 线性以上增长，符合 SWA/GATED 结构预期）。
+- **Qwen 文本契约坐实（官方源码，不再靠猜）**：`wan_video_text_encoder_qwen3_5.py` 的官方流程 = chat template（system+user，`add_generation_prompt=True`）→ processor（padding right，max_length 1024）→ `output_hidden_states=True` 取 `hidden_states[-1]` → **丢弃前 `prompt_template_encode_start_idx=97` 个 token**（`kairos_4b_wam_config.py` 只传 `from_pretrained`，其余全默认）。paper 里"thinking disabled / discard chat-template prefix"的官方落点就是这个 97；之前 8/13/15 token 的三种猜测作废。
+- 本地环境：transformers 5.17.0 原生支持 `Qwen3_5ForConditionalGeneration`（import 实测 OK）。
+- 新增 `src/kairos_rocm/text_encoder.py`：按官方契约实现 Qwen3.5-9B 文本编码（system prompt 为官方默认视频描述模板）。
+- VAE：上游 `wan_video_vae.py` 含 `WanVideoVAE38`（z_dim=48, dim=160，对应 Wan2.2 TI2V-5B VAE，4×16×16 压缩），模块只依赖 einops/torch/tqdm，可独立复用。已写 `scripts/vae_smoke.py` 装载 `Wan2.2_VAE.pth` 并在 GPU 编/解码冒烟（in_dim=48 与 VideoDiT 一致）。依据边界：上游公开 pipeline 写死 `WanVideoVAE`（z_dim=16，4B 时代），3.2 官方推理管线未公开；选 VAE38 的依据 = 3.2 checkpoint `in_dim=48` + Wan2.2 VAE 仓库已按官方模型卡下载。
+
+## 2026-12-11 02:10 — VAE 全链路打通：48×3×16×28 与 VideoDiT 契约严丝合缝
+
+- `results/vae_smoke.json`：RGB 3×9×256×448 → latent **48×3×16×28**（(9-1)/4+1=3 帧、256/16=16、448/16=28、48 通道），decode 还原 3×9×256×448，finite ✓。
+- 耗时（bf16，未分块）：load 3.07s、encode 6.63s、decode 43.0s（decode 的 Python 逐块循环是已知热点，列入后续优化）。
+- 中途三次失败均已修复：官方 `encode(videos, device)` 的 items 是 `[C,T,H,W]`；`VideoVAE38_.encode` 需要 5D `[B,C,T,H,W]`；`patchify` 报错信息本身正确。
+- 附带发现（官方源码）：`kairos_dit_v2.py` 的 RoPE 频率是普通属性（非 buffer），CPU 上按次 `.to(device)` —— 与我们的"现算"方案语义等价。
+
+## 2026-12-11 02:30 — 按官方契约重构推理循环（三处语义修正 + 一起下载事故）
+
+- **联合循环重构（结构性）**：官方 `infer_video_action_joint`（`kairos_embodied_wam_pipeline.py:323-450`）每步都跑 video DiT（video latent 每步演化）+ joint action DiT，无跨步 K/V cache；每步后把 history 帧重新钉回 `first_frame_latents`。我们原来"prefill 一次 + 5 步 action-only"与之不符 → 重写 `pipeline.KairosWAM.predict_action` 为官方逐步联合循环（`mot_infer_joint_video_action_dit_once`，`mot.py:1188`）。
+- **Scheduler 参数坐实**：video = `FlowMatchScheduler(shift=5, sigma_min=0.0, extra_one_step=True, exponential_shift=True, exponential_shift_mu=1.609)`，且 `set_timesteps` 内按 `calculate_shift(tokens_per_frame)` 与 `sqrt(latent_frames)` 重算 shift（112 token/帧、2 latent 帧 → shift=2.31478）；action = `shift=5.0, sigma_min=0.0` 平移版。全部与手算复核一致。
+- **Head 契约修正**：官方 Head 接收**投影前**的 time embedding（per-token 为 [1,L,dim]，标量为 [1,dim]，`kairos_dit_v2.py:518-534`）；我们原来传 4D t_mod 且 4D 分支数学错误（未被执行过所以未暴露）→ 按官方重写。
+- **unpatchify 修正**：原 reshape 把 grid 维重复计入，正确形 `[B,f,h,w,c,pf,ph,pw] → permute → [B,c,f*pf,h*ph,w*pw]`。
+- CPU 验证：4 tests passed；小模型端到端 `predict_action` 输出 shape/finite 全对。
+- **Qwen 下载事故与修正**：早前"多 --out"命令实际只下了 1 个文件且**内容错位**——本地 shard4（5,276,436,216 B）的 SHA `db6f444b…` 与 ModelScope 官方 **shard1** 完全一致（官方 shard4 应为 3,325,995,712 B / `b62b0c4c…`）。即：本地 shard1 正确、shard4 装的是 shard1 的内容、shard2/3 缺失。已删错文件、按官方哈希清单重下 2/3/4（aria2c 16 连接直连，任务 `b0a60ozro`），完成后逐个 sha256 对拍。
+- 经验：**官方哈希必须以 API 清单为准逐文件对拍**，"大小相同"不代表内容正确；本轮如果只对拍 shard1 会漏掉 shard4 的错位。
+
+## 2026-12-11 03:00 — 重构后 GPU 正式数据（官方联合循环，可入档）
+
+- 测量契约：真实权重；每步 = 1 次 VideoDiT 前向（per-token timestep + history 重钉）+ 1 次 joint ActionDiT 前向（消费当步 video K/V）；5 步 FlowMatch（video exponential shift / action shift=5）；repeats 输入不固定 seed，形状固定；complex-cast 警告 grep=0。
+- 数据（results/ 下三份 JSON）：
+  - `gpu_bench_fp32.json`：2 latent 帧（1+1）×16×28，load 4.84s、first 6.74s、warm 中位数 **6.167s**（0.162 cycles/s）、峰值 22.29GB、finite ✓。
+  - `gpu_bench_bf16.json`：同形状 BF16，warm 中位数 **2.79s**（0.358 cycles/s）、峰值 21.88GB、finite ✓；BF16/FP32 = **2.21×**。
+  - `gpu_bench_bf16_9frames.json`：9 latent 帧（1+8）×16×28，warm 中位数 **10.671s**（0.094 cycles/s）、峰值 21.88GB、finite ✓。
+- 与 02:30 前旧数据的差异原因：旧循环只 prefill 一次 + action-only 5 步（不符合官方语义），时延被低估；新数据是官方契约下的有效基准。对比边界：均为未分块、未用 flex/flash 注意力（SDPA + python GDN 递推），CV 把手优化留待下一阶段。
+- 官方 demo 默认形状（480×832、81 RGB 帧 → latent 21×390 token/帧）尚未测量；按 9 帧 10.7s 外推约在分钟级，留作下一步（GDN python 循环是首要热点）。
+- 测试套件扩到 6 项：新增小模型端到端联合循环（含 Head/unpatchify/history 重钉）与 scheduler 官方数值手算复核（action σ 序列精确到 1e-6、video exponential shift 精确到 1e-9），`6 tests passed`。
+
+## 2026-12-11 03:20 — 单步热点剖析（9 帧 BF16，Task #8 优化依据）
+
+- `results/profile_step_bf16.json`（`scripts/profile_step.py`，真实权重，min-of-3，torch.cuda.synchronize 计时）：
+  - video forward_with_cache：**1.991s**（占比 ~98%）
+  - joint action forward：0.041s
+  - GDN 递推单层（1008 token）：0.0966s × 8 个 GATED 层 = 0.773s = **video 前向的 38.8%**
+  - 单步估计 2.032s × 5 步 = 10.16s，与 bench 实测 10.67s 互洽。
+- 结论：首要热点是 GatedDeltaNet 的 per-token python 递推；次要热点是每层每步在 CPU 构建 [L,L] bool mask（SWA/DSWA）。这两项是 PR 里"独立实现→融合 kernel"的主线。
+- 下载侧：Qwen shard2 完成在即（5.24/5.34GB），shard3/4 排队中。
+
+## 2026-12-11 03:55 — Qwen3.5-9B 四分片全部通过官方 SHA-256 对拍
+
+- ModelScope API 清单（直连）与本地 sha256 逐一比对：
+  - shard1 5,276,436,216 B / `db6f444b…` ✓（本地原 shard1 本来就是对的，早前"错位"的是 shard4）
+  - shard2 5,335,161,512 B / `31c7d7e2…` ✓
+  - shard3 5,368,717,440 B / `7ec36ba3…` ✓
+  - shard4 3,325,995,712 B / `b62b0c4c…` ✓（重下后正确）
+- 至此三组大文件（Kairos 21GB、Wan2.2 VAE 2.8GB、Qwen3.5-9B 四分片）全部下载完成且校验通过；aria2 控制文件 0 残留。
+
+## 2026-12-11 02:56 — 全组件端到端跑通（VAE→Qwen→联合去噪→VAE 解码，gfx1151 bf16）
+
+- 第 5 轮 exit 0（`results/e2e_real.json`；第 4 轮已跑通全链路，仅 JSON 序列化含 Path 对象报错，帧文件同内容已先行落盘）。
+- 链路与耗时：VAE load 4.86s → Qwen3.5-9B load 12.66s → DiT 1,965 张量 load 12.97s → 文本编码 2.72s（context [1,23,4096]，官方 97-token 前缀丢弃后剩 23 token，finite ✓）→ VAE 编码 9 帧 256×448 历史 0.48s → history latent [48,3,16,28] → KairosWAM 联合去噪 5 latent 帧（3 history+2 future）、5 步 5.62s → 输出 finite ✓（latent_action_norm 3.894、real_action_norm 36.385）→ VAE 解码 0.80s → RGB [3,5,256,448]（2 latent 帧按官方 (T−1)/4+1 约定还原 5 帧）、范围恰 [−1,1]、finite ✓，帧落盘 `results/e2e_real.frames.pt`。
+- 峰值显存 42.13GB / 62GB（高于纯 DiT bench 的 21.88GB，因 Qwen-9B bf16 ≈18GB 与 VAE 常驻同进程）。
+- 时延互洽：5 latent 帧 5.62s 与 03:00 契约下 2 帧 2.79s / 9 帧 10.67s 的线性插值一致（SWA/GATED 结构下 token 数近线性）。
+- complex-cast 警告 grep=0；本进程为单次 e2e 记录，性能契约仍以专用 bench JSON 为准。
+- 说明：历史视频为合成渐变（本机无机器人数据集），语义正确性无官方参考输出（边界同第 4 节）。
+
+## 2026-12-11 02:59 — 语义精修：官方 GDN 缺失的 1/√K scale + FLA Triton kernel 接入
+
+- **官方调用现场坐实**（`upstream/kairos-main/kairos/third_party/fla/layers/gated_deltanet.py:272-283`）：官方 GatedDeltaNet 的 chunk 路径调用 `chunk_gated_delta_rule(q,k,v,g,beta, use_qk_l2norm_in_kernel=True)`，**不传 scale** → 走 FLA 默认 `1/sqrt(head_k_dim)`；q/k 以**未归一化**张量进 kernel，L2 norm 在 kernel 内部做。`kairos_dit_v2.py:370` 构造时不传 `head_dim` → 默认 256 → scale = 256^-0.5 = 0.0625。
+- **我们原实现的偏差**：递推输出少乘 1/√256。幅度分析：后续 `o_norm`（RMSNorm）对正常数近似尺度不变，故对最终输出的实际影响仅来自 eps 项（1e-6 vs eps/s²≈2.56e-4，相对差 ~1e-4 级）——属语义精度问题而非量级错误；按官方契约修正。
+- **修正**：`gated_delta_recurrence` 增加 `scale` 参数（None=纯递推，旧测试不变）；`GatedDeltaNet.forward` 补 `scale=self.head_k_dim**-0.5`（CPU 参考路径），与官方 kernel 默认值一致。
+- **性能优化第一步（Task #8 主线）**：`pip install flash-linear-attention==0.6.1`（官方同源 Triton kernel，3.2 上游直接 vendored 同一套算子，`kairos/third_party/fla/ops/gated_delta_rule/` 共 980 行纯 Python/Triton、无编译依赖）。`GatedDeltaNet.forward` 在 CUDA 上走 `_fla_chunk(use_qk_l2norm_in_kernel=True)`，否则回退顺序参考。此前 profile 证明 python 逐步递推占 video 前向 38.8%（9 帧 bf16），这是它的替代。
+- 新增 `test_fla_chunk_matches_sequential_reference`（GPU，未归一化 q/k 进 kernel vs 显式 l2norm+scale 的参考实现，rtol/atol 1e-2；fla 未装或无 GPU 时跳过）。套件扩到 7 项，`7 tests passed`。
+- bench 重测链进行中（profile → 2 帧 → 9 帧 → 480×832，全部 bf16 同契约）。
+
+## 2026-12-11 03:06 — FLA Triton kernel 生效：三契约 2.8×–3.6× 提速（Task #8 首个优化落地）
+
+- 同契约重测（bf16、5 步、repeats 3、输入 seed=0、complex-cast 警告 grep=0，全部 finite ✓）：
+
+| 契约 | python 递推（03:00/04:05 数据） | FLA kernel（本轮） | 提速 | 峰值显存 |
+|---|---|---|---|---|
+| 2 latent 帧 ×16×28 | 2.79s | **0.994s**（1.006 cycles/s） | 2.81× | 21.88→20.38GB |
+| 9 latent 帧 ×16×28 | 10.671s | **3.003s**（0.333 cycles/s） | 3.55× | 21.88→20.38GB |
+| 480×832，5 latent 帧（1,950 token = 390/帧×5） | 21.03s | **6.08s**（0.164 cycles/s） | 3.46× | 21.88→20.38GB |
+
+- 热点验证（`results/profile_step_bf16.json`，9 帧）：video forward_with_cache **1.991s → 0.5104s（3.90×）**，与「GDN python 递推占 38.8% + kernel 化」的预判一致；action forward 0.045s。注：report 里 `gdn_recurrence_single_layer_s`（0.112s）是刻意直测 python 参考循环的对照基线，不再在 video 前向内执行；`gdn_share_of_video_forward` 字段自此失去原含义（>1 即为证据），保留仅为历史对照。
+- **口径勘误（自查）**：480×832 → latent 30×52 → patch (1,2,2) 后 390 token/帧，5 帧 = **1,950 token**（此前误写 7,800，把 latent token 未除 patch）。修正后缩放结论更干净：1,950/1,008 = 1.93× token → 每步 1.216s/0.6006s = 2.03× 时延，**近线性**（FLA 消除了 python 递推的常数开销；剩余超线性来自 SWA/DSWA [L,L] mask 与注意力）。
+- 输出 norm（本轮，seed 固定）：2 帧 latent 224.85/real 81.37；9 帧 670.14/58.52；480×832 844.53/95.02。与旧数据不可直接比（scale 修正 + kernel 数值差异 + 旧 norm 未入档）。
+
+## 2026-12-11 03:11 — CFG 实现（官方非合并分支契约）
+
+- 官方契约（`kairos_embodied_wam_pipeline.py:380-400`）：cfg_scale≠1 时负向 pass 是**纯视频**前向（`mot_infer_pure_video_dit_once`，不走 ActionDiT、不产 cache），作用在**步前** latents 上（scheduler step 在 CFG 组合之后）；`velocity = nega + cfg_scale*(posi−nega)`；**action 不做引导**（`noise_pred_action = noise_pred_action_posi` 直通）。
+- 实现：`predict_action` 增加 `cfg_scale/negative_context/negative_context_mask` 参数；`negative_context` 缺失时显式报错（官方 inputs_nega 由调用方用空 prompt 编码，不静默回退）。
+- 测试坑（已修）：首版断言「多步 CFG 与无 CFG 的 action 输出相等」是错的——CFG 改变 video 轨迹后，后续步 cache 随之改变，action 必然分叉；改为 num_steps=1 隔离（第 1 步 action 严格相等）。第二版仍挂：`seed=0` 时 `predict_action` 用自己的 generator 重生成噪声，与手算参考用的调用方张量不同值；改 `seed=None` 直通 + 统一 generator。
+- 终版契约测试（`test_cfg_video_only_matches_manual_two_pass`）：第 1 步 action 严格相等 ✓；CFG 视频 latent 与手算 `nega + 2*(posi−nega)` 精确一致（1e-5）✓；无 CFG 路径与手算一致 ✓。套件扩到 8 项，`8 tests passed`。
+
+## 2026-12-11 03:18 — e2e FLA 复验 + 官方 demo 规模基准 + 文本编码口径
+
+- e2e 重跑（`results/e2e_real_fla.json`，同第 5 轮契约）：联合去噪 **5.62s → 1.775s（3.17×）**，context [1,23,4096] finite ✓，VAE 解码 [3,5,256,448] finite ✓，峰值 42.13GB（Qwen+VAE 同进程）。
+- **文本编码口径拆解**：e2e 中 encode 65.3s 是 FLA Triton kernel 首次编译（冷 `~/.triton` 缓存，一次性，进程间复用磁盘缓存）；同进程第 2/3 次 encode 实测 0.15s/次（对照：装 FLA 前参考实现 2.72s，稳态提速约 18×）。独立三连测：1.39s（含残余编译命中）/0.15s/0.15s，shape 与 finite 不变。
+- **官方 demo 规模首测**（`results/gpu_bench_bf16_480x832_81f.json`）：480×832 → latent 30×52 → patch 后 390 token/帧 × 21 latent 帧（1 history+20 future，对应 81 RGB 帧契约）= 8,190 token，bf16、5 步：first 50.6s、warm 中位数 **47.80s**（0.0209 cycles/s）、峰值 21.88GB、finite ✓（latent norm 1902.29 / real 75.06）。
+- 缩放边界（写清，防误读）：21 帧 47.80s vs 5 帧 6.08s = 7.86×，token 比 4.2× → 超线性。机制：SDPA + bool mask 的窗口注意力**仍计算全部 O(L²) 分数**再被 mask 抑制（窗口只是正确性约束、不是算力节省）；官方快路径用 flex_attention BlockMask（`build_mot_attention_mask_info_dict_wrapper` 的 `flex_block_size/attn_method` 字段，pipeline.py:356-365）实现真稀疏带。我们的 SDPA+bool mask 是可移植回退——flex 升级是下一步优化（PR 已注明的边界）。
+- GDN FLA kernel 随 token 近线性：本组未单独计时，但 5→21 帧若注意力线性则预测 video 前向 ~4.2×，实测超线性差值全部落在注意力/mask 侧，与机制解释自洽。
+
+## 2026-12-11 03:55 — flex_attention 接入（阈值 ≥4096 token）+ A/B 语义对拍，demo 规模再快 1.22×
+
+- 可行性（`scripts/flex_feasibility.py`，L=1008、20 头、bf16）：torch 2.14 flex_attention 在 gfx1151（ROCm Triton）可用；BlockMask 构建 0.098s；首次 torch.compile 5.17s；warm 0.0013s/层 vs SDPA bool-mask 0.026s/层（注意力算子本身 20×），输出最大差 0.0020（bf16 容差）。mask_mod 签名 torch 2.14 要求 4 位置参数 (b,h,q,kv)，首版 3 参报错已修。
+- 实现三处：`Attention.attend` 识别 BlockMask 走编译版 flex；`model.build_video_masks` 生成含官方 history 约束的 SWA/DSWA BlockMask（CPU/短序列回退 dense bool）；`predict_action` 一次性构建、跨 5 步复用。
+- 全 L 实测揭示非单调收益：L=1008 周期 3.029s（SDPA 3.003s，中性）、L=1950 周期 6.274s（SDPA 6.08s，慢 3%）、L=8190 周期 **39.17s（SDPA 47.80s，快 22%）**。原因：窗口注意力只在长 L 占比大；短 L 的 flex 编译守卫/BlockMask 开销入不敷出。据此加阈值 **L≥4096 才走 flex**（实测交叉点介于 1950 与 8190 之间，精确值〔待实测〕）；阈值下复测 9 帧 3.015s、480×5 帧 6.055s，回落 SDPA 水平 ✓（与 FLA 链 3.003/6.08 在噪声内一致）。
+- **A/B 语义对拍**（`scripts/ab_flex_vs_sdpa.py`，真实权重、demo 规模 21 帧、同种子）：step-0 速度场 norm flex 1500.0548 vs bool 1500.0656（相对差 ~7e-5，bf16 kernel 容差内），finite ✓。bench 输出 norm 在不同运行间的波动（如 real_norm 58→73）为 5 步轨迹对 ~1e-4 速度差的混沌放大，非 mask 语义差异。
+- 终版性能表（bf16、真实权重、5 步、repeats 3、seed=0、全部 finite）：
+
+| 契约 | token | python GDN+SDPA | FLA+SDPA | FLA+SDPA/flex(≥4096) 终版 |
+|---|---|---|---|---|
+| 2 帧 ×16×28 | 224 | 2.79s | 0.994s | 0.994s |
+| 9 帧 ×16×28 | 1,008 | 10.671s | 3.003s | 3.015s（9 帧 3.54× vs 起点） |
+| 480×832 ×5 帧 | 1,950 | 21.03s | 6.08s | 6.055s |
+| 480×832 ×21 帧（官方 demo 规模） | 8,190 | 未测（预计 >60s） | 47.80s | **39.17s** |
+
+- 峰值显存全程 20.38–21.88GB / 62GB；GDN kernel 化 47.6×（0.0815→0.00171s/层，`results/profile_step_bf16.json`），其占比从 38.8% 降至 ~2.7%；剩余热点为 FFN/注意力线性层（架构固有）。
+
+## 2026-12-11 04:05 — 交付物收尾
+
+- 新增 `README.md`（PR 材料）：环境/复现命令、实现↔官方契约对照表（9 行，逐条给官方文件:行号）、终版性能表、边界清单、自测问题、官方依据清单（真实 URL）。
+- flex A/B 证据：`scripts/ab_flex_vs_sdpa.py` 输出 max_abs_diff 0.109（速度场 norm 1500，场级相对差 ~7e-5，bf16 容差内）、finite ✓。
+- 修正记录时间戳：此前两条条目误用未来时刻（04:10/04:40/05:20/05:45/06:20），已按产物 mtime 校正为 02:56/02:59/03:06/03:11/03:18，快照同步校正。
+- 待办移交：向官方仓库（kairos-agi/kairos-sensenova）提交 PR/评论需用户操作（公开发布动作，未经授权不执行）；材料已齐：README + results/*.json + progress.md 全程记录。
+
+## 2026-12-11 09:29 — 夜间重启恢复 + PR 草稿落盘 + 交叉点脚本就绪（继续收尾）
+
+- 夜间机器重启（内核 7.0.0-44-generic → 7.0.0-48-generic）：原后台 e2e demo 任务被重新拉起后又因会话中断被杀（日志止于首次权重加载，无 JSON 产出）。08:57 起跑的那次运行确认未完成；09:29 重新提交同一命令（`e2e_real.py --height 480 --width 832 --history-frames 9 --future-frames 72`，输出 `results/e2e_real_demo.json`）。
+- 新增 `PR_DRAFT.md`（本地草稿，不发布）：PR 标题（中/英）、可直接粘贴的中文正文（背景/契约对齐方式/性能表/边界/请求）、English TL;DR、发布前置步骤（license 核实、推仓库、回填 URL——均待用户授权）。内容全部取自 README/progress.md 既有数据，无新增断言。
+- 新增 `scripts/measure_flex_crossover.py`（待 GPU 空闲后跑）：真实权重一次加载，10 个帧数档（2/5/8/10/11/13/15/17/19/21 latent 帧 ×390 token = 780–8190），分别强制 SDPA（`kmodel._FLEX_MIN_TOKENS=10**9`）与强制 flex（`=1`）各跑 min-of-3 次 video 前向，输出 `results/flex_crossover.json` 定位精确交叉点；覆盖阈值 4096 两侧邻域（3900/4290）。已核对 model.py:54 的守卫为调用时读模块全局，运行中改值生效。
+- FP32 9 帧 bench（FLA+flex 终版路径，补 dtype 轴）排队在 e2e demo 之后。
+
+## 已知未完成（2026-12-11 03:55 更新）
+
+- 语义与官方数值一致性尚无官方参考输出（官方 3.2 推理仓库缺失，Issue #65 已提交）。
+- flex/SDPA 阈值交叉点（1950–8190 token 之间）精确值〔待实测〕。
+- PR 正文与仓库 README：数据已齐备，文档待交付（Task #8 收尾）。
+- causal_conv1d 编译版（FLA 短卷积的优化 kernel）未安装：ROCm 编译有风险，FLA 的 PyTorch 回退已足够，留作可选优化。

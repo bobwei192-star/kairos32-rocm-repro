@@ -1,0 +1,8 @@
+{
+  "checkpoint": "/home/aaa/kairos32-rocm-repro/checkpoints/Kairos3.2-WAM-14B-Generalist/model.safetensors",
+  "device": "cpu",
+  "load_seconds": 0.6773370009614155,
+  "parameters": 5403452192,
+  "video_tensors": 903,
+  "action_tensors": 1062
+}
