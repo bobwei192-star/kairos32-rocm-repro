@@ -1,0 +1,62 @@
+{
+  "args": {
+    "checkpoint": "/home/aaa/kairos32-rocm-repro/checkpoints/Kairos3.2-WAM-14B-Generalist/model.safetensors",
+    "qwen_dir": "/home/aaa/kairos32-rocm-repro/checkpoints/Qwen3.5-9B",
+    "vae": "/home/aaa/kairos32-rocm-repro/checkpoints/Wan2.2-TI2V-5B/Wan2.2_VAE.pth",
+    "prompt": "Pick up the red block on the table and place it into the open drawer.",
+    "height": 480,
+    "width": 832,
+    "history_frames": 9,
+    "future_frames": 72,
+    "steps": 5,
+    "action_horizon": 8,
+    "seed": 0,
+    "output": "/home/aaa/kairos32-rocm-repro/results/e2e_real_demo.json"
+  },
+  "vae_load_seconds": 4.370258196999998,
+  "free_bytes_after_vae_load": 63466790912,
+  "qwen_load_seconds": 11.883544649000001,
+  "free_bytes_after_qwen_load": 44584034304,
+  "encode_seconds": 2.639980737000002,
+  "context_shape": [
+    1,
+    23,
+    4096
+  ],
+  "context_finite": true,
+  "free_bytes_after_qwen_release": 63149604864,
+  "dit_load_seconds": 10.261188137999994,
+  "free_bytes_after_dit_load": 41200812032,
+  "vae_encode_seconds": 1.403056924000012,
+  "history_latent_shape": [
+    48,
+    3,
+    30,
+    52
+  ],
+  "future_latent_frames": 18,
+  "predict_seconds": 203.817336821,
+  "future_latent_shape": [
+    1,
+    48,
+    18,
+    30,
+    52
+  ],
+  "latent_action_norm": 2.5091636180877686,
+  "real_action_norm": 34.78929901123047,
+  "outputs_finite": true,
+  "vae_decode_seconds": 5.303019330999973,
+  "decoded_shape": [
+    3,
+    69,
+    480,
+    832
+  ],
+  "decoded_range": [
+    -1.0,
+    1.0
+  ],
+  "decoded_frames_file": "/home/aaa/kairos32-rocm-repro/results/e2e_real_demo.frames.pt",
+  "peak_allocated_bytes": 23386863616
+}

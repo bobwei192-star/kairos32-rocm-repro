@@ -214,6 +214,49 @@
 - 新增 `scripts/measure_flex_crossover.py`（待 GPU 空闲后跑）：真实权重一次加载，10 个帧数档（2/5/8/10/11/13/15/17/19/21 latent 帧 ×390 token = 780–8190），分别强制 SDPA（`kmodel._FLEX_MIN_TOKENS=10**9`）与强制 flex（`=1`）各跑 min-of-3 次 video 前向，输出 `results/flex_crossover.json` 定位精确交叉点；覆盖阈值 4096 两侧邻域（3900/4290）。已核对 model.py:54 的守卫为调用时读模块全局，运行中改值生效。
 - FP32 9 帧 bench（FLA+flex 终版路径，补 dtype 轴）排队在 e2e demo 之后。
 
+## 2026-12-11 12:06 — 两次桌面卡死的内核日志诊断 + e2e 内存峰值修复
+
+- 现象：11:26 与 12:00 两次硬重启，均由用户确认桌面卡死。
+- journalctl -k 证据链（两次卡死同构）：e2e 起跑后 1–4 分钟 `ring gfx_0.0.0 timeout` × N → `Failed to evict queue 3`（不可回退点）→ `SMU: No response msg_reg: 12` 刷屏 → ~13 分钟后 `hung_task` 卡在 `amdgpu_dm_commit_planes`/`amdgpu_drm_release`（显示提交路径）→ 桌面冻结。具体时刻：09:30:16 timeout / 09:30:18 evict fail（e2e #2）；11:36:21–11:36:50 timeout ×5 / 11:36:52 evict fail（e2e #3，起跑 11:32，正处 21.6GB safetensors 加载阶段）。
+- 内核版本边界（n=2，不下定论）：昨夜全部成功跑批在 boot -3（内核 7.0.0-44，12-07 起连续 4 天 uptime，仅 01:40 一次 ring timeout 且自动恢复）；今天两次不可回退卡死均在新内核 7.0.0-48。写清为「指向性观察」而非结论。
+- 自查放大因素（e2e_real.py）：Qwen 9B 文本编码器（~18GB）编码 prompt 后全程驻留，14B DiT（21.6GB）在其之上加载，加载瞬间 GTT 常驻 ~42GB（e2e_fla 实测峰值 42.13GB）+ 桌面合成器占用，62GB GTT 池贴顶。
+- **修复**：e2e_real.py 重排为 VAE 载入 → Qwen 载入+编码 → **del text_encoder + empty_cache** → DiT 载入 → 预测 → 解码；报告新增 4 个显存检查点（`free_bytes_after_{vae_load,qwen_load,qwen_release,dit_load}`），供下次运行验证峰值下降。py_compile 通过。
+- 风险决策交用户：重跑 demo e2e 仍有驱动级卡死风险（evict fail 在内核侧，应用层无法保证避免）；系统级缓解候选：`amdgpu.gpu_recovery=1`（超时转复位）或回退内核 7.0.0-44（均需 sudo + 重启，用户操作）。
+
+## 2026-12-11 12:18 — 断电事件取证 + 复现仓库公开 + ROCm issue 已提交
+
+- **第三次故障升级为静默断电**（boot 12:01:24→12:10:19）：e2e #4（内存修复版）运行 ~3 分钟后整机断电；内核日志 12:01:42 后零消息，无 panic/thermal/shutdown 序列（journal 终止于 chronyd 行）。注意：该 boot 命令行已带 `amdgpu.gpu_recovery=1 amdgpu.noretry=0`。与前两次「ring timeout→evict fail→SMU 死」的软卡死不同，断电更像板级/电源固件保护（GMKtec EVO-X2），但发生在同一加载阶段，一并上报。
+- **参数对照澄清**：所有 boot（含昨夜成功基线 7.0.0-44）命令行均带 `gpu_recovery=1 noretry=0`，参数恒定，故障差异只能归到内核版本/固件交互。
+- **版本核对**：内核 7.0.0-48.48 与 linux-firmware 20260319 均为 apt 最新；ROCm 10.2 来自 PyTorch 2.14.0+rocm10.2.0 轮子（HIP 7.17.26434，无系统 rocm-core）。ROCm 10.0（2026-08-26）起为新一代版本线；PyTorch 已有 2.14.1/2.15.0——本机栈非绝对最新但为官方配对版本。
+- **复现仓库已公开**：https://github.com/bobwei192-star/kairos32-rocm-repro（commit 174402e，34 文件，排除 checkpoints/ 与 upstream/）。
+- **issue 已提交**：https://github.com/ROCm/TheRock/issues/10663（英文，环境表+两次软卡死时间线+静默断电+7.0.0-44 基线对照+3 个问题；ROCm/ROCm 已归档只读，issue 迁至 TheRock monorepo）。
+- e2e #4 未产出任何数据（断电即止，tmpfs 输出丢失）。demo e2e 已 3 连败（冻结/冻结/断电），重跑暂停，等 issue 分诊或系统级缓解。
+
+## 2026-12-11 23:53 — 六连败现象完整定案：三种死法 + 排除 OOM + 排除 GTT 容量
+
+- e2e #6（13:19，带全量探针）失败过程首次被完整记录：13:19:35 各阶段打点（vae/qwen 加载→编码→qwen 释放 free=58.8GiB→**DiT 加载仅 2.6s（页缓存热）**）→ 13:19:56 predict 阶段 gpu_busy=100%、GTT 用量稳定 20.2GB → **13:20:16 ring gfx timeout（挂在 qoder-cn:cs0 队列，非 python 进程）** → 看门狗 2s 内杀 python → 内核复位链全部被日志捕获：`MES failed to respond to msg=RESET` → `failed to reset legacy queue` → `reset via MES failed and try pipe reset -110` → `Failed to evict queue 3` → `Failed to suspend process pid 20917` → **MODE2 reset 成功、SMU 恢复** → 复位摧毁所有用户态 GPU 上下文 → 全部 GPU 应用死亡（用户观察「所有应用死掉了」）。
+- **OOM 排除（内核 OOM 计数=0）**：GTT 时间线显示失败瞬间 GTT 20.2/62GB、MemAvailable ~92GB 从未低于 88GB——零内存压力。「机器 OOM」观感实为 GPU 复位杀 GPU 应用。
+- **GTT 容量假设排除**：挂时 GTT 空闲 ~42GB。gttsize=107520 未进入 cmdline（用户 grub 命令未生效/未执行，当前 GTT 仍 60.6GiB）——即使做了，数据也不支持容量是根因。
+- 三种死法定案：① ring timeout→MES 复位失败→SMU 死→显示挂死（09:30、11:36，硬重启）；② 静默断电零日志（12:10）；③ MODE2 复位成功但应用全灭（13:20，本次，机器存活）。
+- 共同触发因子修正：不止加载阶段——13:20 挂在 predict 阶段启动 20s 处；共同因子 = 大 GTT 常驻 + gfx ring 100% 饱和（无论加载还是计算）。
+- 内核关联保持：7.0.0-44 四天零事故 vs 7.0.0-48 六连败（参数恒定 gpu_recovery=1 noretry=0）。devcoredump 提示曾生成于 /sys/class/drm/card1/device/devcoredump/data（默认保留 ~10min，未抓到，已过期限）。
+- 日志资产：results/logs_20261211/{kernel.log, journal_all.log, gtt_timeline.csv, buddyinfo, vmstat, meminfo}。
+- 待办：13:20 新证据（MES 复位失败链、qoder-cn:cs0 队列归属、OOM=0、GTT 时间线）补进 TheRock#10663；本地最可靠解 = grub 回退 7.0.0-44（仍在 /lib/modules）。
+
+## 2026-12-12 00:15 — 内核回退 7.0.0-44 后 e2e #7 首次全链路跑通（demo 规模）
+
+- **运行成功**：7.0.0-44 上首次 demo e2e（480×832、history 9 RGB→3 latent 帧 + future 72 RGB→18 latent 帧 = 21 帧 8190 token、5 步）全程无 GPU 内核事件（kernel.log 全程 grep `ring gfx.*timeout|Failed to evict` 计数 = 0），机器存活，全部输出 finite（latent_action_norm 2.509 / real_action_norm 34.789，decoded_range [-1, 1]）。
+- **阶段耗时**：VAE 载入 4.4s → Qwen 载入 11.9s → 编码 2.6s → Qwen 释放（free 58.8GiB）→ DiT 载入 10.3s（free 38.4GiB）→ VAE 编码 1.4s → **predict 203.8s** → 解码 5.3s（[3, 69, 480, 832]，69 帧 RGB）。峰值显存 23.39GB / 62GB（内存重排修复生效：DiT 载入前 Qwen 已释放）。
+- **203.8s 与 bench 39.17s 的 5.2× 矛盾已定位为冷启动伪影，非路径问题**：GTT 时间线分桶显示 predict 前 ~180s GPU busy 仅 10–24%（最后 ~30s 升到 89%，解码期 96%），总 GPU 工作量 ≈ bench 量级；`/tmp/torchinductor_aaa` 出现 6 个运行窗内新增文件 = inductor 冷追踪/部分缓存未命中；CPU governor 处于 powersave（刚开机）。即前半段 CPU 侧编译/追踪把 GPU 饿着，尾段全速。bench 39.17s 为热机缓存命中数字，两者不矛盾。
+- 反向印证：48 内核上的失败（13:20）也挂在 predict 启动 ~20s——正处于同样的 CPU 编译/GPU 低占用阶段，与「大 GTT 常驻 + 该阶段内核行为」的失效模式吻合（44 存活，48 楔死）。
+- 探针体系第 4 次实战验证：journal 全量 + kernel.log + 每秒 GTT 时间线 + 看门狗；本次时间线分桶（30s 粒度 GPU busy）是定位冷启动伪影的关键证据。日志：results/logs_20261212/（kernel.log、journal_all.log、gtt_timeline.csv）。
+- 热机重跑（#8，同命令，输出 e2e_real_demo_warm.json）随即启动：加载全程 9.6s（页缓存热 vs 冷 26.6s），用于取得稳态 predict 数字入 PR 文档。
+
+## 2026-12-12 00:27 — e2e #8 热机重跑：predict 38.07s 与 bench 39.17s 对上，冷启动伪影定案
+
+- 同命令重跑（页缓存 + inductor 缓存热）：加载全程 9.6s（vs 冷 26.6s）→ VAE 编码 → **predict 38.07s（GPU busy 均值 92%，时间线实测）** → 解码 3.27s。outputs finite ✓（latent_action_norm 2.502 / real_action_norm 34.786，与 #7 的 2.509/34.789 同种子一致）、峰值 23.39GB、零 GPU 内核事件。
+- **最终口径**：demo 规模全链路稳态 predict = 38.07s（5 步、8190 token），与纯 bench 的 39.17s 在噪声内一致（e2e 路径无额外开销）；冷启动首跑 203.8s 是一次性编译 + powersave 的运行环境伪影，两数字均入档。日志：logs_20261212/{kernel_warm.log, gtt_timeline_warm.csv}。
+
 ## 已知未完成（2026-12-11 03:55 更新）
 
 - 语义与官方数值一致性尚无官方参考输出（官方 3.2 推理仓库缺失，Issue #65 已提交）。

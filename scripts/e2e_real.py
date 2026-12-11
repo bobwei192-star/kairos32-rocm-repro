@@ -74,21 +74,38 @@ def main() -> None:
     # assign() swaps in CPU tensors, so the device move must come after.
     vae = vae.to(dtype=dtype, device=device)
     report["vae_load_seconds"] = time.perf_counter() - start
+    report["free_bytes_after_vae_load"] = int(torch.cuda.mem_get_info()[0])
+    print(f"[stage] vae_loaded elapsed={report['vae_load_seconds']:.1f}s free={report['free_bytes_after_vae_load']/2**30:.1f}GiB", flush=True)
 
     start = time.perf_counter()
     text_encoder = QwenTextEncoder(str(args.qwen_dir), device, dtype=dtype)
     report["qwen_load_seconds"] = time.perf_counter() - start
-
-    start = time.perf_counter()
-    video, action = load_checkpoint(args.checkpoint, device="cuda")
-    engine = KairosWAM(video, action, device, dtype)
-    report["dit_load_seconds"] = time.perf_counter() - start
+    report["free_bytes_after_qwen_load"] = int(torch.cuda.mem_get_info()[0])
+    print(f"[stage] qwen_loaded elapsed={report['qwen_load_seconds']:.1f}s free={report['free_bytes_after_qwen_load']/2**30:.1f}GiB", flush=True)
 
     start = time.perf_counter()
     context, context_mask = text_encoder.encode([args.prompt])
     report["encode_seconds"] = time.perf_counter() - start
     report["context_shape"] = list(context.shape)
     report["context_finite"] = bool(torch.isfinite(context).all())
+    print(f"[stage] encoded elapsed={report['encode_seconds']:.1f}s shape={report['context_shape']} finite={report['context_finite']}", flush=True)
+
+    # Release the 9B text encoder (~18GB) BEFORE loading the 14B DiT: the
+    # 2026-12-11 desktop freezes both wedged in the DiT load phase with
+    # ~42GB resident in the 62GB GTT pool (journal: ring gfx timeout ->
+    # "Failed to evict queue 3" -> SMU unresponsive). Freeing Qwen first
+    # cuts the load-time peak; free-memory checkpoints stay in the report.
+    del text_encoder
+    torch.cuda.empty_cache()
+    report["free_bytes_after_qwen_release"] = int(torch.cuda.mem_get_info()[0])
+    print(f"[stage] qwen_released free={report['free_bytes_after_qwen_release']/2**30:.1f}GiB", flush=True)
+
+    start = time.perf_counter()
+    video, action = load_checkpoint(args.checkpoint, device="cuda")
+    engine = KairosWAM(video, action, device, dtype)
+    report["dit_load_seconds"] = time.perf_counter() - start
+    report["free_bytes_after_dit_load"] = int(torch.cuda.mem_get_info()[0])
+    print(f"[stage] dit_loaded elapsed={report['dit_load_seconds']:.1f}s free={report['free_bytes_after_dit_load']/2**30:.1f}GiB", flush=True)
 
     # History: encode history-frames RGB; future noise matches one latent frame
     # per 4 RGB frames ((T-1)/4+1 convention handled by VAE encode).
@@ -118,6 +135,7 @@ def main() -> None:
             proprio, latent_noise, real_noise, num_steps=args.steps, seed=args.seed,
         )
     report["predict_seconds"] = time.perf_counter() - start
+    print(f"[stage] predicted elapsed={report['predict_seconds']:.1f}s", flush=True)
     report["future_latent_shape"] = list(future_latent.shape)
     report["latent_action_norm"] = float(latent_action.float().norm())
     report["real_action_norm"] = float(real_action.float().norm())
@@ -131,6 +149,7 @@ def main() -> None:
         decoded = vae.decode([future_latent[0]], device)[0]
     report["vae_decode_seconds"] = time.perf_counter() - start
     report["decoded_shape"] = list(decoded.shape)
+    print(f"[stage] decoded elapsed={report['vae_decode_seconds']:.1f}s shape={report['decoded_shape']}", flush=True)
     report["decoded_range"] = [float(decoded.min()), float(decoded.max())]
 
     frames_path = args.output.with_suffix(".frames.pt")

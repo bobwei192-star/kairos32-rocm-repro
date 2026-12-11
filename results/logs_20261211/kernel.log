@@ -1,0 +1,229 @@
+Dec 11 13:01:26 V2 kernel: rfkill: input handler enabled
+Dec 11 13:01:26 V2 kernel: kauditd_printk_skb: 5 callbacks suppressed
+Dec 11 13:01:26 V2 kernel: audit: type=1400 audit(1796965286.162:281): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=15984 comm="fusermount3" capability=1  capname="dac_override"
+Dec 11 13:01:26 V2 kernel: audit: type=1400 audit(1796965286.162:282): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=15984 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:01:26 V2 kernel: audit: type=1400 audit(1796965286.162:283): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=15985 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:01:26 V2 kernel: rfkill: input handler disabled
+Dec 11 13:01:27 V2 kernel: audit: type=1400 audit(1796965287.781:284): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=17435 comm="fusermount3" capability=1  capname="dac_override"
+Dec 11 13:01:27 V2 kernel: audit: type=1400 audit(1796965287.781:285): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=17435 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:01:27 V2 kernel: audit: type=1400 audit(1796965287.781:286): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=17444 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:01:27 V2 kernel: audit: type=1400 audit(1796965287.783:287): apparmor="DENIED" operation="mount" class="mount" info="failed mntpnt match" error=-13 profile="fusermount3" name="/" pid=17449 comm="fusermount3" flags="rw, rprivate"
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State Completed
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0: [drm] AMDGPU device coredump file has been created
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0: ring gfx_0.0.0 timeout, signaled seq=599125, emitted seq=599128
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0:  Process qoder-cn pid 18215 thread qoder-cn:cs0 pid 18238
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0: Starting gfx_0.0.0 ring reset
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: MES failed to respond to msg=RESET
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: failed to reset legacy queue
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: reset via MES failed and try pipe reset -110
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: Ring gfx_0.0.0 reset failed
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: GPU reset begin!. Source:  1
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: Failed to evict queue 3
+Dec 11 13:20:18 V2 kernel: amdgpu: Failed to suspend process pid 20917
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: remove_all_kfd_queues_mes: Failed to remove queue 2 for dev 30251
+Dec 11 13:20:18 V2 kernel: usb 5-1.1: USB disconnect, device number 19
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: MODE2 reset
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: GPU reset succeeded, trying to resume
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: [drm] PCIE GART of 512M enabled (table at 0x0000008000300000).
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: SMU is resuming...
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: SMU is resumed successfully!
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: [drm] DMUB hardware initialized: version=0x09003F00
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring gfx_0.0.0 uses VM inv eng 0 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.0 uses VM inv eng 1 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.0 uses VM inv eng 4 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.0 uses VM inv eng 6 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.0 uses VM inv eng 7 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.1 uses VM inv eng 8 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.1 uses VM inv eng 9 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.1 uses VM inv eng 10 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.1 uses VM inv eng 11 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring sdma0 uses VM inv eng 12 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_0 uses VM inv eng 0 on hub 8
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_1 uses VM inv eng 1 on hub 8
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_0 uses VM inv eng 4 on hub 8
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_1 uses VM inv eng 6 on hub 8
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring mes_kiq_3.1.0 uses VM inv eng 13 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring vpe uses VM inv eng 7 on hub 8
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: GPU reset(5) succeeded!
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: [drm] device wedged, but recovered through reset
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: [drm] *ERROR* Failed to initialize parser -125!
+Dec 11 13:20:20 V2 kernel: usb 5-1: USB disconnect, device number 18
+Dec 11 13:20:20 V2 kernel: usb 5-1.4: USB disconnect, device number 20
+Dec 11 13:20:20 V2 kernel: usb 5-1: new high-speed USB device number 21 using xhci_hcd
+Dec 11 13:20:20 V2 kernel: usb 5-1: New USB device found, idVendor=1a40, idProduct=0101, bcdDevice= 1.11
+Dec 11 13:20:20 V2 kernel: usb 5-1: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+Dec 11 13:20:20 V2 kernel: usb 5-1: Product: USB 2.0 Hub
+Dec 11 13:20:20 V2 kernel: hub 5-1:1.0: USB hub found
+Dec 11 13:20:20 V2 kernel: hub 5-1:1.0: 4 ports detected
+Dec 11 13:20:21 V2 kernel: usb 5-1.1: new full-speed USB device number 22 using xhci_hcd
+Dec 11 13:20:21 V2 kernel: usb 5-1.1: New USB device found, idVendor=222a, idProduct=0001, bcdDevice= 0.02
+Dec 11 13:20:21 V2 kernel: usb 5-1.1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+Dec 11 13:20:21 V2 kernel: usb 5-1.1: Product: ILITEK-TP
+Dec 11 13:20:21 V2 kernel: usb 5-1.1: Manufacturer: ILITEK
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: MES failed to respond to msg=REMOVE_QUEUE
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: failed to remove hardware queue from MES, doorbell=0x1202
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: MES might be in unrecoverable state, issue a GPU reset
+Dec 11 13:20:21 V2 kernel: amdgpu: Pasid 0x74 destroy queue 2 failed, ret -110
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: GPU reset begin!. Source:  3
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: remove_all_kfd_queues_mes: Failed to remove queue 1 for dev 30251
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State Completed
+Dec 11 13:20:21 V2 kernel: input: ILITEK ILITEK-TP as /devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000B/input/input43
+Dec 11 13:20:21 V2 kernel: input: ILITEK ILITEK-TP Mouse as /devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000B/input/input45
+Dec 11 13:20:21 V2 kernel: hid-multitouch 0003:222A:0001.000B: input,hiddev1,hidraw3: USB HID v1.10 Mouse [ILITEK ILITEK-TP] on usb-0000:c7:00.3-1.1/input0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: MODE2 reset
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: GPU reset succeeded, trying to resume
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] PCIE GART of 512M enabled (table at 0x0000008000300000).
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] AMDGPU device coredump file has been created
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: SMU is resuming...
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: SMU is resumed successfully!
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] DMUB hardware initialized: version=0x09003F00
+Dec 11 13:20:21 V2 kernel: usb 5-1.4: new full-speed USB device number 23 using xhci_hcd
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring gfx_0.0.0 uses VM inv eng 0 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.0 uses VM inv eng 1 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.0 uses VM inv eng 4 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.0 uses VM inv eng 6 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.0 uses VM inv eng 7 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.1 uses VM inv eng 8 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.1 uses VM inv eng 9 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.1 uses VM inv eng 10 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.1 uses VM inv eng 11 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring sdma0 uses VM inv eng 12 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_0 uses VM inv eng 0 on hub 8
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_1 uses VM inv eng 1 on hub 8
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_0 uses VM inv eng 4 on hub 8
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_1 uses VM inv eng 6 on hub 8
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring mes_kiq_3.1.0 uses VM inv eng 13 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring vpe uses VM inv eng 7 on hub 8
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: GPU reset(6) succeeded!
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] device wedged, but recovered through reset
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: MES failed to respond to msg=REMOVE_QUEUE
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: failed to remove hardware queue from MES, doorbell=0x1000
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: MES might be in unrecoverable state, issue a GPU reset
+Dec 11 13:20:21 V2 kernel: amdgpu: Pasid 0x74 destroy queue 0 failed, ret -110
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: GPU reset begin!. Source:  3
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: remove_all_kfd_queues_mes: Failed to remove queue 1 for dev 30251
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State Completed
+Dec 11 13:20:21 V2 kernel: usb 5-1.4: New USB device found, idVendor=1d5c, idProduct=7102, bcdDevice= 1.00
+Dec 11 13:20:21 V2 kernel: usb 5-1.4: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+Dec 11 13:20:21 V2 kernel: usb 5-1.4: Product: Generic Billboard Device
+Dec 11 13:20:21 V2 kernel: usb 5-1.4: Manufacturer: Fresco Logic, Inc
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: MODE2 reset
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: GPU reset succeeded, trying to resume
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] PCIE GART of 512M enabled (table at 0x0000008000300000).
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] AMDGPU device coredump file has been created
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: SMU is resuming...
+Dec 11 13:20:21 V2 kernel: usb 5-1.1: USB disconnect, device number 22
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: SMU is resumed successfully!
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] DMUB hardware initialized: version=0x09003F00
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring gfx_0.0.0 uses VM inv eng 0 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.0 uses VM inv eng 1 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.0 uses VM inv eng 4 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.0 uses VM inv eng 6 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.0 uses VM inv eng 7 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.1 uses VM inv eng 8 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.1 uses VM inv eng 9 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.1 uses VM inv eng 10 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.1 uses VM inv eng 11 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring sdma0 uses VM inv eng 12 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_0 uses VM inv eng 0 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_1 uses VM inv eng 1 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_0 uses VM inv eng 4 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_1 uses VM inv eng 6 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring mes_kiq_3.1.0 uses VM inv eng 13 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring vpe uses VM inv eng 7 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: GPU reset(7) succeeded!
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: [drm] device wedged, but recovered through reset
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: MES failed to respond to msg=REMOVE_QUEUE
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: failed to remove hardware queue from MES, doorbell=0x1002
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: MES might be in unrecoverable state, issue a GPU reset
+Dec 11 13:20:22 V2 kernel: amdgpu: Pasid 0x74 destroy queue 1 failed, ret -110
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: GPU reset begin!. Source:  3
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State Completed
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: MODE2 reset
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: GPU reset succeeded, trying to resume
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: [drm] PCIE GART of 512M enabled (table at 0x0000008000300000).
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: [drm] AMDGPU device coredump file has been created
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: SMU is resuming...
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: SMU is resumed successfully!
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: [drm] DMUB hardware initialized: version=0x09003F00
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring gfx_0.0.0 uses VM inv eng 0 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.0 uses VM inv eng 1 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.0 uses VM inv eng 4 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.0 uses VM inv eng 6 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.0 uses VM inv eng 7 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.1 uses VM inv eng 8 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.1 uses VM inv eng 9 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.1 uses VM inv eng 10 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.1 uses VM inv eng 11 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring sdma0 uses VM inv eng 12 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_0 uses VM inv eng 0 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_1 uses VM inv eng 1 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_0 uses VM inv eng 4 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_1 uses VM inv eng 6 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring mes_kiq_3.1.0 uses VM inv eng 13 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring vpe uses VM inv eng 7 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: GPU reset(8) succeeded!
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: [drm] device wedged, but recovered through reset
+Dec 11 13:20:23 V2 kernel: usb 5-1: USB disconnect, device number 21
+Dec 11 13:20:23 V2 kernel: usb 5-1.4: USB disconnect, device number 23
+Dec 11 13:20:24 V2 kernel: usb 5-1: new high-speed USB device number 24 using xhci_hcd
+Dec 11 13:20:24 V2 kernel: usb 5-1: New USB device found, idVendor=1a40, idProduct=0101, bcdDevice= 1.11
+Dec 11 13:20:24 V2 kernel: usb 5-1: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+Dec 11 13:20:24 V2 kernel: usb 5-1: Product: USB 2.0 Hub
+Dec 11 13:20:24 V2 kernel: hub 5-1:1.0: USB hub found
+Dec 11 13:20:24 V2 kernel: hub 5-1:1.0: 4 ports detected
+Dec 11 13:20:24 V2 kernel: usb 5-1.1: new full-speed USB device number 25 using xhci_hcd
+Dec 11 13:20:24 V2 kernel: usb 5-1.1: New USB device found, idVendor=222a, idProduct=0001, bcdDevice= 0.02
+Dec 11 13:20:24 V2 kernel: usb 5-1.1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+Dec 11 13:20:24 V2 kernel: usb 5-1.1: Product: ILITEK-TP
+Dec 11 13:20:24 V2 kernel: usb 5-1.1: Manufacturer: ILITEK
+Dec 11 13:20:24 V2 kernel: input: ILITEK ILITEK-TP as /devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000C/input/input46
+Dec 11 13:20:24 V2 kernel: input: ILITEK ILITEK-TP Mouse as /devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000C/input/input48
+Dec 11 13:20:24 V2 kernel: hid-multitouch 0003:222A:0001.000C: input,hiddev1,hidraw3: USB HID v1.10 Mouse [ILITEK ILITEK-TP] on usb-0000:c7:00.3-1.1/input0
+Dec 11 13:20:25 V2 kernel: usb 5-1.4: new full-speed USB device number 26 using xhci_hcd
+Dec 11 13:20:25 V2 kernel: usb 5-1.4: New USB device found, idVendor=1d5c, idProduct=7102, bcdDevice= 1.00
+Dec 11 13:20:25 V2 kernel: usb 5-1.4: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+Dec 11 13:20:25 V2 kernel: usb 5-1.4: Product: Generic Billboard Device
+Dec 11 13:20:25 V2 kernel: usb 5-1.4: Manufacturer: Fresco Logic, Inc
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.975:288): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=22677 comm="fusermount3" capability=1  capname="dac_override"
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.975:289): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=22677 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.975:290): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=22680 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.976:291): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=22681 comm="fusermount3" capability=1  capname="dac_override"
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.976:292): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=22681 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.976:293): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=22682 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.978:294): apparmor="DENIED" operation="mount" class="mount" info="failed mntpnt match" error=-13 profile="fusermount3" name="/" pid=22687 comm="fusermount3" flags="rw, rprivate"
+Dec 11 13:20:33 V2 kernel: rfkill: input handler enabled
+Dec 11 13:20:34 V2 kernel: usb 5-1.1: USB disconnect, device number 25
+Dec 11 13:20:35 V2 kernel: usb 5-1: USB disconnect, device number 24
+Dec 11 13:20:35 V2 kernel: usb 5-1.4: USB disconnect, device number 26
+Dec 11 13:20:35 V2 kernel: audit: type=1400 audit(1796966435.746:295): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=23168 comm="fusermount3" capability=1  capname="dac_override"
+Dec 11 13:20:35 V2 kernel: audit: type=1400 audit(1796966435.746:296): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=23168 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:20:35 V2 kernel: audit: type=1400 audit(1796966435.746:297): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=23169 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:20:35 V2 kernel: usb 5-1: new high-speed USB device number 27 using xhci_hcd
+Dec 11 13:20:35 V2 kernel: usb 5-1: New USB device found, idVendor=1a40, idProduct=0101, bcdDevice= 1.11
+Dec 11 13:20:35 V2 kernel: usb 5-1: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+Dec 11 13:20:35 V2 kernel: usb 5-1: Product: USB 2.0 Hub
+Dec 11 13:20:36 V2 kernel: hub 5-1:1.0: USB hub found
+Dec 11 13:20:36 V2 kernel: hub 5-1:1.0: 4 ports detected
+Dec 11 13:20:36 V2 kernel: rfkill: input handler disabled
+Dec 11 13:20:36 V2 kernel: usb 5-1.1: new full-speed USB device number 28 using xhci_hcd
+Dec 11 13:20:36 V2 kernel: usb 5-1.1: New USB device found, idVendor=222a, idProduct=0001, bcdDevice= 0.02
+Dec 11 13:20:36 V2 kernel: usb 5-1.1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+Dec 11 13:20:36 V2 kernel: usb 5-1.1: Product: ILITEK-TP
+Dec 11 13:20:36 V2 kernel: usb 5-1.1: Manufacturer: ILITEK
+Dec 11 13:20:36 V2 kernel: input: ILITEK ILITEK-TP as /devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000D/input/input49
+Dec 11 13:20:36 V2 kernel: input: ILITEK ILITEK-TP Mouse as /devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000D/input/input51
+Dec 11 13:20:36 V2 kernel: hid-multitouch 0003:222A:0001.000D: input,hiddev1,hidraw3: USB HID v1.10 Mouse [ILITEK ILITEK-TP] on usb-0000:c7:00.3-1.1/input0
+Dec 11 13:20:36 V2 kernel: usb 5-1.4: new full-speed USB device number 29 using xhci_hcd
+Dec 11 13:20:37 V2 kernel: usb 5-1.4: New USB device found, idVendor=1d5c, idProduct=7102, bcdDevice= 1.00
+Dec 11 13:20:37 V2 kernel: usb 5-1.4: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+Dec 11 13:20:37 V2 kernel: usb 5-1.4: Product: Generic Billboard Device
+Dec 11 13:20:37 V2 kernel: usb 5-1.4: Manufacturer: Fresco Logic, Inc

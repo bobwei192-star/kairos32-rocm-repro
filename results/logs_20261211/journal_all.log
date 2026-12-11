@@ -1,0 +1,698 @@
+Dec 11 13:01:56 V2 systemd[1]: systemd-localed.service: Deactivated successfully.
+Dec 11 13:02:27 V2 geoclue[16577]: Service not used for 60 seconds. Shutting down..
+Dec 11 13:02:27 V2 systemd[1]: geoclue.service: Deactivated successfully.
+Dec 11 13:03:26 V2 dbus-daemon[14781]: [session uid=1000 pid=14781 pidfd=5] Failed to activate service 'org.freedesktop.portal.IBus': timed out (service_start_timeout=120000ms)
+Dec 11 13:10:04 V2 systemd[1]: Starting sysstat-collect.service - system activity accounting tool...
+Dec 11 13:10:04 V2 systemd[1]: sysstat-collect.service: Deactivated successfully.
+Dec 11 13:10:04 V2 systemd[1]: Finished sysstat-collect.service - system activity accounting tool.
+Dec 11 13:17:01 V2 CRON[20557]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+Dec 11 13:17:01 V2 CRON[20559]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+Dec 11 13:17:01 V2 CRON[20557]: pam_unix(cron:session): session closed for user root
+Dec 11 13:20:04 V2 systemd[1]: Starting sysstat-collect.service - system activity accounting tool...
+Dec 11 13:20:04 V2 systemd[1]: sysstat-collect.service: Deactivated successfully.
+Dec 11 13:20:04 V2 systemd[1]: Finished sysstat-collect.service - system activity accounting tool.
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State Completed
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0: [drm] AMDGPU device coredump file has been created
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0: ring gfx_0.0.0 timeout, signaled seq=599125, emitted seq=599128
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0:  Process qoder-cn pid 18215 thread qoder-cn:cs0 pid 18238
+Dec 11 13:20:16 V2 kernel: amdgpu 0000:c5:00.0: Starting gfx_0.0.0 ring reset
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: MES failed to respond to msg=RESET
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: failed to reset legacy queue
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: reset via MES failed and try pipe reset -110
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: Ring gfx_0.0.0 reset failed
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: GPU reset begin!. Source:  1
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: Failed to evict queue 3
+Dec 11 13:20:18 V2 kernel: amdgpu: Failed to suspend process pid 20917
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: remove_all_kfd_queues_mes: Failed to remove queue 2 for dev 30251
+Dec 11 13:20:18 V2 kernel: usb 5-1.1: USB disconnect, device number 19
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: MODE2 reset
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: GPU reset succeeded, trying to resume
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: [drm] PCIE GART of 512M enabled (table at 0x0000008000300000).
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: SMU is resuming...
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: SMU is resumed successfully!
+Dec 11 13:20:18 V2 kernel: amdgpu 0000:c5:00.0: [drm] DMUB hardware initialized: version=0x09003F00
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring gfx_0.0.0 uses VM inv eng 0 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.0 uses VM inv eng 1 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.0 uses VM inv eng 4 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.0 uses VM inv eng 6 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.0 uses VM inv eng 7 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.1 uses VM inv eng 8 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.1 uses VM inv eng 9 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.1 uses VM inv eng 10 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.1 uses VM inv eng 11 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring sdma0 uses VM inv eng 12 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_0 uses VM inv eng 0 on hub 8
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_1 uses VM inv eng 1 on hub 8
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_0 uses VM inv eng 4 on hub 8
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_1 uses VM inv eng 6 on hub 8
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring mes_kiq_3.1.0 uses VM inv eng 13 on hub 0
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: ring vpe uses VM inv eng 7 on hub 8
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: GPU reset(5) succeeded!
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: [drm] device wedged, but recovered through reset
+Dec 11 13:20:19 V2 kernel: amdgpu 0000:c5:00.0: [drm] *ERROR* Failed to initialize parser -125!
+Dec 11 13:20:19 V2 Clash Verge.desktop[16183]: amdgpu: The CS has cancelled because the context is lost. This context is innocent.
+Dec 11 13:20:20 V2 kernel: usb 5-1: USB disconnect, device number 18
+Dec 11 13:20:20 V2 kernel: usb 5-1.4: USB disconnect, device number 20
+Dec 11 13:20:20 V2 systemd[2720]: Starting update-notifier-crash.service - Notification regarding a crash report...
+Dec 11 13:20:20 V2 update-notifier-crash[22067]: /usr/bin/whoopsie
+Dec 11 13:20:20 V2 update-notifier-crash[22069]: gnome-shell
+Dec 11 13:20:20 V2 kernel: usb 5-1: new high-speed USB device number 21 using xhci_hcd
+Dec 11 13:20:20 V2 kernel: usb 5-1: New USB device found, idVendor=1a40, idProduct=0101, bcdDevice= 1.11
+Dec 11 13:20:20 V2 kernel: usb 5-1: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+Dec 11 13:20:20 V2 kernel: usb 5-1: Product: USB 2.0 Hub
+Dec 11 13:20:20 V2 kernel: hub 5-1:1.0: USB hub found
+Dec 11 13:20:20 V2 kernel: hub 5-1:1.0: 4 ports detected
+Dec 11 13:20:20 V2 boltd[2528]: probing: started [1000]
+Dec 11 13:20:21 V2 kernel: usb 5-1.1: new full-speed USB device number 22 using xhci_hcd
+Dec 11 13:20:21 V2 kernel: usb 5-1.1: New USB device found, idVendor=222a, idProduct=0001, bcdDevice= 0.02
+Dec 11 13:20:21 V2 kernel: usb 5-1.1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+Dec 11 13:20:21 V2 kernel: usb 5-1.1: Product: ILITEK-TP
+Dec 11 13:20:21 V2 kernel: usb 5-1.1: Manufacturer: ILITEK
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: MES failed to respond to msg=REMOVE_QUEUE
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: failed to remove hardware queue from MES, doorbell=0x1202
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: MES might be in unrecoverable state, issue a GPU reset
+Dec 11 13:20:21 V2 kernel: amdgpu: Pasid 0x74 destroy queue 2 failed, ret -110
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: GPU reset begin!. Source:  3
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: remove_all_kfd_queues_mes: Failed to remove queue 1 for dev 30251
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State Completed
+Dec 11 13:20:21 V2 kernel: input: ILITEK ILITEK-TP as /devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000B/input/input43
+Dec 11 13:20:21 V2 kernel: input: ILITEK ILITEK-TP Mouse as /devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000B/input/input45
+Dec 11 13:20:21 V2 kernel: hid-multitouch 0003:222A:0001.000B: input,hiddev1,hidraw3: USB HID v1.10 Mouse [ILITEK ILITEK-TP] on usb-0000:c7:00.3-1.1/input0
+Dec 11 13:20:21 V2 mtp-probe[22346]: checking bus 5, device 22: "/sys/devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1"
+Dec 11 13:20:21 V2 mtp-probe[22346]: bus: 5, device: 22 was not an MTP device
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: MODE2 reset
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: GPU reset succeeded, trying to resume
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] PCIE GART of 512M enabled (table at 0x0000008000300000).
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] AMDGPU device coredump file has been created
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: SMU is resuming...
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: SMU is resumed successfully!
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] DMUB hardware initialized: version=0x09003F00
+Dec 11 13:20:21 V2 mtp-probe[22364]: checking bus 5, device 22: "/sys/devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1"
+Dec 11 13:20:21 V2 mtp-probe[22364]: bus: 5, device: 22 was not an MTP device
+Dec 11 13:20:21 V2 kernel: usb 5-1.4: new full-speed USB device number 23 using xhci_hcd
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring gfx_0.0.0 uses VM inv eng 0 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.0 uses VM inv eng 1 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.0 uses VM inv eng 4 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.0 uses VM inv eng 6 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.0 uses VM inv eng 7 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.1 uses VM inv eng 8 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.1 uses VM inv eng 9 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.1 uses VM inv eng 10 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.1 uses VM inv eng 11 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring sdma0 uses VM inv eng 12 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_0 uses VM inv eng 0 on hub 8
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_1 uses VM inv eng 1 on hub 8
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_0 uses VM inv eng 4 on hub 8
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_1 uses VM inv eng 6 on hub 8
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring mes_kiq_3.1.0 uses VM inv eng 13 on hub 0
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: ring vpe uses VM inv eng 7 on hub 8
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: GPU reset(6) succeeded!
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] device wedged, but recovered through reset
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: MES failed to respond to msg=REMOVE_QUEUE
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: failed to remove hardware queue from MES, doorbell=0x1000
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: MES might be in unrecoverable state, issue a GPU reset
+Dec 11 13:20:21 V2 kernel: amdgpu: Pasid 0x74 destroy queue 0 failed, ret -110
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: GPU reset begin!. Source:  3
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: remove_all_kfd_queues_mes: Failed to remove queue 1 for dev 30251
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State Completed
+Dec 11 13:20:21 V2 kernel: usb 5-1.4: New USB device found, idVendor=1d5c, idProduct=7102, bcdDevice= 1.00
+Dec 11 13:20:21 V2 kernel: usb 5-1.4: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+Dec 11 13:20:21 V2 kernel: usb 5-1.4: Product: Generic Billboard Device
+Dec 11 13:20:21 V2 kernel: usb 5-1.4: Manufacturer: Fresco Logic, Inc
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: MODE2 reset
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: GPU reset succeeded, trying to resume
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] PCIE GART of 512M enabled (table at 0x0000008000300000).
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] AMDGPU device coredump file has been created
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: SMU is resuming...
+Dec 11 13:20:21 V2 kernel: usb 5-1.1: USB disconnect, device number 22
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: SMU is resumed successfully!
+Dec 11 13:20:21 V2 kernel: amdgpu 0000:c5:00.0: [drm] DMUB hardware initialized: version=0x09003F00
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring gfx_0.0.0 uses VM inv eng 0 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.0 uses VM inv eng 1 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.0 uses VM inv eng 4 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.0 uses VM inv eng 6 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.0 uses VM inv eng 7 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.1 uses VM inv eng 8 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.1 uses VM inv eng 9 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.1 uses VM inv eng 10 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.1 uses VM inv eng 11 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring sdma0 uses VM inv eng 12 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_0 uses VM inv eng 0 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_1 uses VM inv eng 1 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_0 uses VM inv eng 4 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_1 uses VM inv eng 6 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring mes_kiq_3.1.0 uses VM inv eng 13 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring vpe uses VM inv eng 7 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: GPU reset(7) succeeded!
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: [drm] device wedged, but recovered through reset
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: MES failed to respond to msg=REMOVE_QUEUE
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: failed to remove hardware queue from MES, doorbell=0x1002
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: MES might be in unrecoverable state, issue a GPU reset
+Dec 11 13:20:22 V2 kernel: amdgpu: Pasid 0x74 destroy queue 1 failed, ret -110
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: GPU reset begin!. Source:  3
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: Dumping IP State Completed
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: MODE2 reset
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: GPU reset succeeded, trying to resume
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: [drm] PCIE GART of 512M enabled (table at 0x0000008000300000).
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: [drm] AMDGPU device coredump file has been created
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: SMU is resuming...
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: SMU is resumed successfully!
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: [drm] DMUB hardware initialized: version=0x09003F00
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring gfx_0.0.0 uses VM inv eng 0 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.0 uses VM inv eng 1 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.0 uses VM inv eng 4 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.0 uses VM inv eng 6 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.0 uses VM inv eng 7 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.0.1 uses VM inv eng 8 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.1.1 uses VM inv eng 9 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.2.1 uses VM inv eng 10 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring comp_1.3.1 uses VM inv eng 11 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring sdma0 uses VM inv eng 12 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_0 uses VM inv eng 0 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring vcn_unified_1 uses VM inv eng 1 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_0 uses VM inv eng 4 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring jpeg_dec_1 uses VM inv eng 6 on hub 8
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring mes_kiq_3.1.0 uses VM inv eng 13 on hub 0
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: ring vpe uses VM inv eng 7 on hub 8
+Dec 11 13:20:22 V2 fwupd[10283]: 05:20:22.499 FuDeviceLocker       failed to close device: failed to send packet to touch panel: ioctl error: No such device [19]
+Dec 11 13:20:22 V2 fwupd[10283]: 05:20:22.499 FuEngine             failed to add device /sys/devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000B/hidraw/hidraw3: failed to setup: failed to send packet to touch panel: ioctl error: No such device [19]
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: GPU reset(8) succeeded!
+Dec 11 13:20:22 V2 kernel: amdgpu 0000:c5:00.0: [drm] device wedged, but recovered through reset
+Dec 11 13:20:22 V2 gnome-shell[15997]: amdgpu: The CS has cancelled because the context is lost. This context is innocent.
+Dec 11 13:20:23 V2 kernel: usb 5-1: USB disconnect, device number 21
+Dec 11 13:20:23 V2 kernel: usb 5-1.4: USB disconnect, device number 23
+Dec 11 13:20:24 V2 kernel: usb 5-1: new high-speed USB device number 24 using xhci_hcd
+Dec 11 13:20:24 V2 kernel: usb 5-1: New USB device found, idVendor=1a40, idProduct=0101, bcdDevice= 1.11
+Dec 11 13:20:24 V2 kernel: usb 5-1: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+Dec 11 13:20:24 V2 kernel: usb 5-1: Product: USB 2.0 Hub
+Dec 11 13:20:24 V2 kernel: hub 5-1:1.0: USB hub found
+Dec 11 13:20:24 V2 kernel: hub 5-1:1.0: 4 ports detected
+Dec 11 13:20:24 V2 kernel: usb 5-1.1: new full-speed USB device number 25 using xhci_hcd
+Dec 11 13:20:24 V2 kernel: usb 5-1.1: New USB device found, idVendor=222a, idProduct=0001, bcdDevice= 0.02
+Dec 11 13:20:24 V2 kernel: usb 5-1.1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+Dec 11 13:20:24 V2 kernel: usb 5-1.1: Product: ILITEK-TP
+Dec 11 13:20:24 V2 kernel: usb 5-1.1: Manufacturer: ILITEK
+Dec 11 13:20:24 V2 kernel: input: ILITEK ILITEK-TP as /devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000C/input/input46
+Dec 11 13:20:24 V2 kernel: input: ILITEK ILITEK-TP Mouse as /devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000C/input/input48
+Dec 11 13:20:24 V2 kernel: hid-multitouch 0003:222A:0001.000C: input,hiddev1,hidraw3: USB HID v1.10 Mouse [ILITEK ILITEK-TP] on usb-0000:c7:00.3-1.1/input0
+Dec 11 13:20:24 V2 mtp-probe[22535]: checking bus 5, device 25: "/sys/devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1"
+Dec 11 13:20:24 V2 mtp-probe[22535]: bus: 5, device: 25 was not an MTP device
+Dec 11 13:20:25 V2 mtp-probe[22556]: checking bus 5, device 25: "/sys/devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1"
+Dec 11 13:20:25 V2 mtp-probe[22556]: bus: 5, device: 25 was not an MTP device
+Dec 11 13:20:25 V2 kernel: usb 5-1.4: new full-speed USB device number 26 using xhci_hcd
+Dec 11 13:20:25 V2 kernel: usb 5-1.4: New USB device found, idVendor=1d5c, idProduct=7102, bcdDevice= 1.00
+Dec 11 13:20:25 V2 kernel: usb 5-1.4: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+Dec 11 13:20:25 V2 kernel: usb 5-1.4: Product: Generic Billboard Device
+Dec 11 13:20:25 V2 kernel: usb 5-1.4: Manufacturer: Fresco Logic, Inc
+Dec 11 13:20:26 V2 fwupd[10283]: 05:20:26.270 FuEngine             failed to add device /sys/devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000C/hidraw/hidraw3: failed to setup: failed to get supported vendor: ff
+Dec 11 13:20:27 V2 boltd[2528]: probing: timeout, done: [2465644] (2000000)
+Dec 11 13:20:33 V2 snapd-desktop-integration[18076]: Lost connection to Wayland compositor.
+Dec 11 13:20:33 V2 xdg-desktop-portal-gtk[17176]: Error reading events from display: Broken pipe
+Dec 11 13:20:33 V2 evolution-alarm-notify[16146]: Error reading events from display: Broken pipe
+Dec 11 13:20:33 V2 gnome-shell[16423]: (EE) failed to read Wayland events: Connection reset by peer
+Dec 11 13:20:33 V2 apport-gtk[22070]: Error reading events from display: Broken pipe
+Dec 11 13:20:33 V2 update-notifier[16157]: Error reading events from display: Broken pipe
+Dec 11 13:20:33 V2 xdg-desktop-portal-gnome[16460]: Lost connection to Wayland compositor.
+Dec 11 13:20:33 V2 systemd[2720]: org.gnome.Shell@ubuntu.service: Main process exited, code=dumped, status=6/ABRT
+Dec 11 13:20:33 V2 snapd-desktop-integration.snapd-desktop-integration[17992]: Child process exited with value 256
+Dec 11 13:20:33 V2 systemd[2720]: xdg-desktop-portal-gnome.service: Main process exited, code=exited, status=1/FAILURE
+Dec 11 13:20:33 V2 systemd[2720]: xdg-desktop-portal-gnome.service: Failed with result 'exit-code'.
+Dec 11 13:20:33 V2 systemd[2720]: xdg-desktop-portal-gtk.service: Main process exited, code=exited, status=1/FAILURE
+Dec 11 13:20:33 V2 systemd[2720]: xdg-desktop-portal-gtk.service: Failed with result 'exit-code'.
+Dec 11 13:20:33 V2 systemd[2720]: app-gnome-update\x2dnotifier-16157.scope: Consumed 1.384s CPU time over 19min 7.031s wall clock time, 109.9M memory peak.
+Dec 11 13:20:33 V2 systemd[2720]: snap.snapd-desktop-integration.snapd-desktop-integration.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+Dec 11 13:20:33 V2 systemd[2720]: snap.snapd-desktop-integration.snapd-desktop-integration.service: Failed with result 'exit-code'.
+Dec 11 13:20:33 V2 systemd[2720]: update-notifier-crash.service: Main process exited, code=exited, status=1/FAILURE
+Dec 11 13:20:33 V2 systemd[2720]: update-notifier-crash.service: Failed with result 'exit-code'.
+Dec 11 13:20:33 V2 systemd[2720]: update-notifier-crash.service: Unit process 22104 (glycin-svg) remains running after unit stopped.
+Dec 11 13:20:33 V2 systemd[2720]: Failed to start update-notifier-crash.service - Notification regarding a crash report.
+Dec 11 13:20:33 V2 systemd[2720]: update-notifier-crash.service: Consumed 418ms CPU time over 13.813s wall clock time, 95.9M memory peak.
+Dec 11 13:20:33 V2 dbus-daemon[14781]: [session uid=1000 pid=14781 pidfd=5] Activating via systemd: service name='org.freedesktop.impl.portal.desktop.gtk' unit='xdg-desktop-portal-gtk.service' requested by ':1.60' (uid=1000 pid=16426 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+Dec 11 13:20:33 V2 systemd[2720]: Starting xdg-desktop-portal-gtk.service - Portal service (GTK/GNOME implementation)...
+Dec 11 13:20:33 V2 systemd[2720]: org.gnome.Shell@ubuntu.service: Failed with result 'core-dump'.
+Dec 11 13:20:33 V2 systemd[2720]: org.gnome.Shell@ubuntu.service: Consumed 1min 3.102s CPU time over 19min 7.793s wall clock time, 393.4M memory peak.
+Dec 11 13:20:33 V2 systemd[2720]: org.gnome.Shell@ubuntu.service: Triggering OnFailure= dependencies.
+Dec 11 13:20:33 V2 xdg-desktop-portal-gtk[22670]: cannot open display: :0
+Dec 11 13:20:33 V2 systemd[2720]: Stopping app-gnome-Clash\x20Verge-16183.scope - Application launched by gnome-session-service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping app-gnome-disk\x2dspace\x2dalert-16139.scope - Application launched by gnome-session-service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping app-gnome-org.gnome.SettingsDaemon.DiskUtilityNotify-16206.scope - Application launched by gnome-session-service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping app-gnome-qoder\x2dcn-17924.scope - Application launched by gnome-shell...
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target gnome-session@ubuntu.target - GNOME Session (session: ubuntu).
+Dec 11 13:20:33 V2 systemd[2720]: Stopping at-spi-dbus-bus.service - Accessibility services bus...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping gvfs-afc-volume-monitor.service - Virtual filesystem service - Apple File Conduit monitor...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping gvfs-daemon.service - Virtual filesystem service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping gvfs-goa-volume-monitor.service - Virtual filesystem service - GNOME Online Accounts monitor...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping gvfs-gphoto2-volume-monitor.service - Virtual filesystem service - digital camera monitor...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping gvfs-metadata.service - Virtual filesystem metadata service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping gvfs-mtp-volume-monitor.service - Virtual filesystem service - Media Transfer Protocol monitor...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping gvfs-udisks2-volume-monitor.service - Virtual filesystem service - disk device monitor...
+Dec 11 13:20:33 V2 systemd[2720]: org.gnome.Shell-disable-extensions.service - Disable GNOME Shell extensions after failure skipped, unmet condition check ConditionPathExists=/run/user/1000/gnome-shell-disable-extensions
+Dec 11 13:20:33 V2 systemd[2720]: Stopping xdg-desktop-portal.service - Portal service...
+Dec 11 13:20:33 V2 systemd[2720]: xdg-document-portal.service: Failed to kill control group /user.slice/user-1000.slice/user@1000.service/session.slice/xdg-document-portal.service, ignoring: Operation not permitted
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.975:288): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=22677 comm="fusermount3" capability=1  capname="dac_override"
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.975:289): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=22677 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:20:33 V2 systemd[2720]: Stopping xdg-document-portal.service - flatpak document portal service...
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.975:290): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=22680 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:20:33 V2 systemd[2720]: Stopping xdg-permission-store.service - sandboxed app permission store...
+Dec 11 13:20:33 V2 localsearch-3[16420]: Owner of volume monitor org.gtk.vfs.AfcVolumeMonitor disconnected from the bus; removing drives/volumes/mounts
+Dec 11 13:20:33 V2 localsearch-3[16420]: Owner of volume monitor org.gtk.vfs.GoaVolumeMonitor disconnected from the bus; removing drives/volumes/mounts
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.976:291): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=22681 comm="fusermount3" capability=1  capname="dac_override"
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.976:292): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=22681 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.976:293): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=22682 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:20:33 V2 localsearch-3[16420]: Owner of volume monitor org.gtk.vfs.GPhoto2VolumeMonitor disconnected from the bus; removing drives/volumes/mounts
+Dec 11 13:20:33 V2 disk-space-alert.desktop[16139]: Terminated                 sleep "$CHECK_INTERVAL"
+Dec 11 13:20:33 V2 localsearch-3[16420]: Owner of volume monitor org.gtk.vfs.MTPVolumeMonitor disconnected from the bus; removing drives/volumes/mounts
+Dec 11 13:20:33 V2 systemd[1]: run-user-1000-gvfs.mount: Deactivated successfully.
+Dec 11 13:20:33 V2 localsearch-3[16420]: Owner of volume monitor org.gtk.vfs.UDisks2VolumeMonitor disconnected from the bus; removing drives/volumes/mounts
+Dec 11 13:20:33 V2 kernel: audit: type=1400 audit(1796966433.978:294): apparmor="DENIED" operation="mount" class="mount" info="failed mntpnt match" error=-13 profile="fusermount3" name="/" pid=22687 comm="fusermount3" flags="rw, rprivate"
+Dec 11 13:20:33 V2 systemd[1]: run-user-1000-doc.mount: Deactivated successfully.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped xdg-document-portal.service - flatpak document portal service.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped xdg-permission-store.service - sandboxed app permission store.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped gvfs-daemon.service - Virtual filesystem service.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped at-spi-dbus-bus.service - Accessibility services bus.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped xdg-desktop-portal.service - Portal service.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped gvfs-udisks2-volume-monitor.service - Virtual filesystem service - disk device monitor.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped gvfs-afc-volume-monitor.service - Virtual filesystem service - Apple File Conduit monitor.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped gvfs-gphoto2-volume-monitor.service - Virtual filesystem service - digital camera monitor.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped gvfs-goa-volume-monitor.service - Virtual filesystem service - GNOME Online Accounts monitor.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped gvfs-mtp-volume-monitor.service - Virtual filesystem service - Media Transfer Protocol monitor.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped gvfs-metadata.service - Virtual filesystem metadata service.
+Dec 11 13:20:33 V2 systemd[2720]: xdg-desktop-portal-gtk.service: Main process exited, code=exited, status=1/FAILURE
+Dec 11 13:20:33 V2 systemd[2720]: xdg-desktop-portal-gtk.service: Failed with result 'exit-code'.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped xdg-desktop-portal-gtk.service - Portal service (GTK/GNOME implementation).
+Dec 11 13:20:33 V2 systemd[2720]: Stopped app-gnome-disk\x2dspace\x2dalert-16139.scope - Application launched by gnome-session-service.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped app-gnome-Clash\x20Verge-16183.scope - Application launched by gnome-session-service.
+Dec 11 13:20:33 V2 systemd[2720]: app-gnome-Clash\x20Verge-16183.scope: Consumed 5min 19.326s CPU time over 19min 7.089s wall clock time, 355M memory peak.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped app-gnome-org.gnome.SettingsDaemon.DiskUtilityNotify-16206.scope - Application launched by gnome-session-service.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target graphical-session.target - Current graphical user session.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped update-notifier-crash.path - Path trigger for Apport crash notifications.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped update-notifier-release.path - Path trigger for new release of Ubuntu notifications.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target gnome-session.target - GNOME Session.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target gnome-session-basic-services.target - GNOME basic session services.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target gnome-session-services.target - GNOME session services.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target gnome-session-x11-services-ready.target - GNOME session X11 services.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.A11ySettings.target - GNOME accessibility target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.Color.target - GNOME color management target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.Datetime.target - GNOME date & time target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.Housekeeping.target - GNOME maintenance of expirable data target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.Keyboard.target - GNOME keyboard configuration target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.MediaKeys.target - GNOME keyboard shortcuts target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.Power.target - GNOME power management target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.PrintNotifications.target - GNOME printer notifications target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.Rfkill.target - GNOME RFKill support target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.ScreensaverProxy.target - GNOME FreeDesktop screensaver target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.Sharing.target - GNOME file sharing target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.Smartcard.target - GNOME smartcard target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.Sound.target - GNOME sound sample caching target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.UsbProtection.target - GNOME USB protection target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped target org.gnome.SettingsDaemon.Wwan.target - GNOME WWan support target.
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.freedesktop.IBus.session.GNOME.service - IBus Daemon for GNOME...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.A11ySettings.service - GNOME accessibility service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.Color.service - GNOME color management service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.Datetime.service - GNOME date & time service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.Housekeeping.service - GNOME maintenance of expirable data service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.Keyboard.service - GNOME keyboard configuration service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.MediaKeys.service - GNOME keyboard shortcuts service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.Power.service - GNOME power management service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.PrintNotifications.service - GNOME printer notifications service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.Rfkill.service - GNOME RFKill support service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.ScreensaverProxy.service - GNOME FreeDesktop screensaver service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.Sharing.service - GNOME file sharing service...
+Dec 11 13:20:33 V2 kernel: rfkill: input handler enabled
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.Smartcard.service - GNOME smartcard service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.Sound.service - GNOME sound sample caching service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.UsbProtection.service - GNOME USB protection service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.Wwan.service - GNOME WWan support service...
+Dec 11 13:20:33 V2 systemd[2720]: Stopping org.gnome.SettingsDaemon.XSettings.service - GNOME XSettings service...
+Dec 11 13:20:33 V2 gsd-xsettings[17045]: XIO:  fatal IO error 4 (Interrupted system call) on X server "unix:/tmp/.X11-unix/X1"
+Dec 11 13:20:33 V2 gsd-xsettings[17045]:       after 25 requests (25 known processed) with 0 events remaining.
+Dec 11 13:20:33 V2 systemd[2720]: Stopped org.freedesktop.IBus.session.GNOME.service - IBus Daemon for GNOME.
+Dec 11 13:20:33 V2 systemd[2720]: org.freedesktop.IBus.session.GNOME.service: Consumed 1.467s CPU time over 19min 7.154s wall clock time, 20.2M memory peak.
+Dec 11 13:20:34 V2 systemd[2720]: org.gnome.SettingsDaemon.XSettings.service: Main process exited, code=exited, status=1/FAILURE
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.A11ySettings.service - GNOME accessibility service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.Color.service - GNOME color management service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.Datetime.service - GNOME date & time service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.Keyboard.service - GNOME keyboard configuration service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.MediaKeys.service - GNOME keyboard shortcuts service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.Power.service - GNOME power management service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.PrintNotifications.service - GNOME printer notifications service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.Rfkill.service - GNOME RFKill support service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.Housekeeping.service - GNOME maintenance of expirable data service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.ScreensaverProxy.service - GNOME FreeDesktop screensaver service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.Sharing.service - GNOME file sharing service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.Smartcard.service - GNOME smartcard service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.Sound.service - GNOME sound sample caching service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.UsbProtection.service - GNOME USB protection service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.Wwan.service - GNOME WWan support service.
+Dec 11 13:20:34 V2 systemd[2720]: org.gnome.SettingsDaemon.XSettings.service: Failed with result 'exit-code'.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped org.gnome.SettingsDaemon.XSettings.service - GNOME XSettings service.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped app-gnome-qoder\x2dcn-17924.scope - Application launched by gnome-shell.
+Dec 11 13:20:34 V2 systemd[2720]: app-gnome-qoder\x2dcn-17924.scope: Consumed 3min 50.775s CPU time over 19min 4.775s wall clock time, 920.7M memory peak.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped target gnome-session-x11-services.target - GNOME session X11 services.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped target gnome-session-initialized.target - GNOME Session is initialized.
+Dec 11 13:20:34 V2 systemd[2720]: Stopped target gnome-session-manager.target - GNOME Session Manager is ready.
+Dec 11 13:20:34 V2 systemd[2720]: Stopping gnome-session-manager@ubuntu.service - GNOME Session Manager (session: ubuntu)...
+Dec 11 13:20:34 V2 kernel: usb 5-1.1: USB disconnect, device number 25
+Dec 11 13:20:35 V2 systemd[2720]: Stopped gnome-session-manager@ubuntu.service - GNOME Session Manager (session: ubuntu).
+Dec 11 13:20:35 V2 systemd[2720]: gnome-session-manager@ubuntu.service: Consumed 2.970s CPU time over 19min 9.182s wall clock time, 78.3M memory peak.
+Dec 11 13:20:35 V2 systemd[2720]: Stopped target gnome-session-pre.target - Tasks to be run before GNOME Session starts.
+Dec 11 13:20:35 V2 systemd[2720]: Stopped target graphical-session-pre.target - Session services which should run early before the graphical session is brought up.
+Dec 11 13:20:35 V2 systemd[2720]: Reached target gnome-session-shutdown.target - Shutdown running GNOME Session.
+Dec 11 13:20:35 V2 systemd[2720]: Stopping gnome-session-monitor.service - Monitor Session leader for GNOME Session...
+Dec 11 13:20:35 V2 systemd[2720]: Starting gnome-session-restart-dbus.service - Restart DBus after GNOME Session shutdown...
+Dec 11 13:20:35 V2 systemd[2720]: Stopped target gnome-session-shutdown.target - Shutdown running GNOME Session.
+Dec 11 13:20:35 V2 systemd[2720]: Reached target gnome-session-shutdown.target - Shutdown running GNOME Session.
+Dec 11 13:20:35 V2 systemd[2720]: Stopped target gnome-session-shutdown.target - Shutdown running GNOME Session.
+Dec 11 13:20:35 V2 systemd[2720]: Stopped gnome-session-monitor.service - Monitor Session leader for GNOME Session.
+Dec 11 13:20:35 V2 systemd[2720]: Started gnome-session-restart-dbus.service - Restart DBus after GNOME Session shutdown.
+Dec 11 13:20:35 V2 gdm-password][15161]: pam_unix(gdm-password:session): session closed for user aaa
+Dec 11 13:20:35 V2 systemd[2720]: Stopping pipewire-pulse.service - PipeWire PulseAudio...
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/ldac
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSink/aptx_hd
+Dec 11 13:20:35 V2 systemd[2720]: Stopped pipewire-pulse.service - PipeWire PulseAudio.
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/aptx_hd
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSink/aptx
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/aptx
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSink/opus_g
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/opus_g
+Dec 11 13:20:35 V2 systemd[2720]: Stopping wireplumber.service - Multimedia Service Session Manager...
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSink/sbc
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/sbc
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/aptx_ll_1
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/aptx_ll_0
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/aptx_ll_duplex_1
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/aptx_ll_duplex_0
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/faststream
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/faststream_duplex
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSink/opus_05
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/opus_05
+Dec 11 13:20:35 V2 wireplumber[16424]: pw.core: 0x58d882061940: leaked proxy 0x58d882173fc0 id:3
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSink/opus_05_duplex
+Dec 11 13:20:35 V2 wireplumber[16424]: pw.core: 0x58d882061940: leaked proxy 0x58d882123840 id:4
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint unregistered: sender=:1.291 path=/MediaEndpoint/A2DPSource/opus_05_duplex
+Dec 11 13:20:35 V2 systemd[1]: session-7.scope: Deactivated successfully.
+Dec 11 13:20:35 V2 systemd-logind[2246]: Session 7 logged out. Waiting for processes to exit.
+Dec 11 13:20:35 V2 systemd-logind[2246]: Removed session 7.
+Dec 11 13:20:35 V2 systemd[2720]: Stopped wireplumber.service - Multimedia Service Session Manager.
+Dec 11 13:20:35 V2 evolution-calendar-factory[16437]: Error setting property 'ConnectionStatus' on interface org.gnome.evolution.dataserver.Source: The connection is closed (g-io-error-quark, 18)
+Dec 11 13:20:35 V2 systemd[2720]: Stopping dbus.service - D-Bus User Message Bus...
+Dec 11 13:20:35 V2 systemd[2720]: Stopping pipewire.service - PipeWire Multimedia Service...
+Dec 11 13:20:35 V2 evolution-addressbook-factory[16504]: Error setting property 'ConnectionStatus' on interface org.gnome.evolution.dataserver.Source: The connection is closed (g-io-error-quark, 18)
+Dec 11 13:20:35 V2 systemd[2720]: Stopped pipewire.service - PipeWire Multimedia Service.
+Dec 11 13:20:35 V2 systemd[2720]: Stopped dbus.service - D-Bus User Message Bus.
+Dec 11 13:20:35 V2 systemd[2720]: dbus.service: Consumed 710ms CPU time over 49min 23.658s wall clock time, 70.6M memory peak.
+Dec 11 13:20:35 V2 kernel: usb 5-1: USB disconnect, device number 24
+Dec 11 13:20:35 V2 kernel: usb 5-1.4: USB disconnect, device number 26
+Dec 11 13:20:35 V2 gdm-launch-environment][22821]: pam_unix(gdm-launch-environment:session): session opened for user gdm-greeter(uid=60580) by (uid=0)
+Dec 11 13:20:35 V2 systemd[1]: Created slice user-60580.slice - User Slice of UID 60580.
+Dec 11 13:20:35 V2 systemd[1]: Starting user-runtime-dir@60580.service - User Runtime Directory /run/user/60580...
+Dec 11 13:20:35 V2 systemd-logind[2246]: New session 'c3' of user 'gdm-greeter' with class 'greeter' and type 'wayland'.
+Dec 11 13:20:35 V2 systemd[1]: Finished user-runtime-dir@60580.service - User Runtime Directory /run/user/60580.
+Dec 11 13:20:35 V2 systemd[1]: Starting user@60580.service - User Manager for UID 60580...
+Dec 11 13:20:35 V2 (systemd)[22986]: pam_unix(systemd-user:session): session opened for user gdm-greeter(uid=60580) by gdm-greeter(uid=0)
+Dec 11 13:20:35 V2 systemd-logind[2246]: New session '9' of user 'gdm-greeter' with class 'manager-early' and type 'unspecified'.
+Dec 11 13:20:35 V2 systemd[22986]: /usr/lib/systemd/user/spice-vdagent.service:23: Unknown key 'StandardError' in section [Install], ignoring.
+Dec 11 13:20:35 V2 systemd[22986]: Queued start job for default target default.target.
+Dec 11 13:20:35 V2 systemd[22986]: Created slice app.slice - User Application Slice.
+Dec 11 13:20:35 V2 systemd[22986]: Created slice session.slice - User Core Session Slice.
+Dec 11 13:20:35 V2 systemd[22986]: Started ubuntu-report.path - Pending report trigger for Ubuntu Report.
+Dec 11 13:20:35 V2 systemd[22986]: Started launchpadlib-cache-clean.timer - Clean up old files in the Launchpadlib cache.
+Dec 11 13:20:35 V2 systemd[22986]: Started snap.firmware-updater.firmware-notifier.timer - Timer firmware-notifier for snap application firmware-updater.firmware-notifier.
+Dec 11 13:20:35 V2 systemd[22986]: Started ubuntu-insights-collect.timer - "Run Ubuntu-Insights collect 5 mins after boot and every month relative to the activation time".
+Dec 11 13:20:35 V2 systemd[22986]: Started ubuntu-insights-upload.timer - "Run Ubuntu-Insights upload 8 mins after boot and every week relative to the activation time".
+Dec 11 13:20:35 V2 systemd[22986]: Reached target paths.target - Paths.
+Dec 11 13:20:35 V2 systemd[22986]: Reached target timers.target - Timers.
+Dec 11 13:20:35 V2 systemd[22986]: Starting dbus.socket - D-Bus User Message Bus Socket...
+Dec 11 13:20:35 V2 systemd[22986]: Listening on dirmngr.socket - GnuPG network certificate management daemon.
+Dec 11 13:20:35 V2 systemd[22986]: Listening on gnome-keyring-daemon.socket - GNOME Keyring daemon.
+Dec 11 13:20:35 V2 systemd[22986]: Listening on gpg-agent-browser.socket - GnuPG cryptographic agent and passphrase cache (access for web browsers).
+Dec 11 13:20:35 V2 systemd[22986]: Listening on gpg-agent-extra.socket - GnuPG cryptographic agent and passphrase cache (restricted).
+Dec 11 13:20:35 V2 systemd[22986]: Starting gpg-agent.socket - GnuPG cryptographic agent and passphrase cache...
+Dec 11 13:20:35 V2 systemd[22986]: Listening on keyboxd.socket - GnuPG public key management service.
+Dec 11 13:20:35 V2 systemd[22986]: Listening on pipewire-pulse.socket - PipeWire PulseAudio.
+Dec 11 13:20:35 V2 systemd[22986]: Listening on pipewire.socket - PipeWire Multimedia System Sockets.
+Dec 11 13:20:35 V2 systemd[22986]: Listening on pk-debconf-helper.socket - debconf communication socket.
+Dec 11 13:20:35 V2 systemd[22986]: snapd.session-agent.socket - REST API socket for snapd user session agent skipped, unmet condition check ConditionGroup=!gdm
+Dec 11 13:20:35 V2 systemd[22986]: Listening on speech-dispatcher.socket - Speech Dispatcher Socket.
+Dec 11 13:20:35 V2 systemd[22986]: Starting ssh-agent.socket - OpenSSH Agent socket...
+Dec 11 13:20:35 V2 systemd[22986]: Listening on systemd-ask-password.socket - Query the User Interactively for a Password.
+Dec 11 13:20:35 V2 systemd[22986]: snapd.session-agent.socket - REST API socket for snapd user session agent skipped, unmet condition check ConditionGroup=!gdm
+Dec 11 13:20:35 V2 systemd[22986]: Listening on dbus.socket - D-Bus User Message Bus Socket.
+Dec 11 13:20:35 V2 systemd[22986]: Listening on gpg-agent.socket - GnuPG cryptographic agent and passphrase cache.
+Dec 11 13:20:35 V2 systemd[22986]: Listening on ssh-agent.socket - OpenSSH Agent socket.
+Dec 11 13:20:35 V2 systemd[22986]: Starting gcr-ssh-agent.socket - GCR ssh-agent wrapper...
+Dec 11 13:20:35 V2 systemd[22986]: Listening on gcr-ssh-agent.socket - GCR ssh-agent wrapper.
+Dec 11 13:20:35 V2 systemd[22986]: Starting gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation)...
+Dec 11 13:20:35 V2 systemd[2720]: localsearch-3.service: Consumed 4.664s CPU time over 19min 8.749s wall clock time, 56.7M memory peak.
+Dec 11 13:20:35 V2 systemd[22986]: Listening on gpg-agent-ssh.socket - GnuPG cryptographic agent (ssh-agent emulation).
+Dec 11 13:20:35 V2 systemd[22986]: Reached target sockets.target - Sockets.
+Dec 11 13:20:35 V2 systemd[22986]: Reached target basic.target - Basic System.
+Dec 11 13:20:35 V2 systemd[1]: Started user@60580.service - User Manager for UID 60580.
+Dec 11 13:20:35 V2 systemd[22986]: Starting dbus.service - D-Bus User Message Bus...
+Dec 11 13:20:35 V2 systemd[22986]: Started pipewire.service - PipeWire Multimedia Service.
+Dec 11 13:20:35 V2 systemd[22986]: snap.prompting-client.daemon.service - Service for snap application prompting-client.daemon skipped, unmet condition check ConditionGroup=!gdm
+Dec 11 13:20:35 V2 systemd[1]: Started session-c3.scope - Session c3 of User gdm-greeter.
+Dec 11 13:20:35 V2 systemd[22986]: Started snap.snapd-desktop-integration.snapd-desktop-integration.service - Service for snap application snapd-desktop-integration.snapd-desktop-integration.
+Dec 11 13:20:35 V2 systemd[22986]: ubuntu-insights-collect.service: unit configures an IP firewall, but not running as root.
+Dec 11 13:20:35 V2 systemd[22986]: ubuntu-insights-collect.service: (This warning is only shown for the first unit using IP firewalling.)
+Dec 11 13:20:35 V2 systemd[22986]: Starting ubuntu-insights-collect.service - "Collect platform report using Ubuntu Insights while respecting consent"...
+Dec 11 13:20:35 V2 systemd[22986]: Starting ubuntu-insights-upload.service - "Upload collected and matured platform reports using Ubuntu Insights while respecting consent"...
+Dec 11 13:20:35 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] AppArmor D-Bus mediation is enabled
+Dec 11 13:20:35 V2 systemd[22986]: Started dbus.service - D-Bus User Message Bus.
+Dec 11 13:20:35 V2 systemd[22986]: Started mpris-proxy.service - Bluetooth mpris proxy.
+Dec 11 13:20:35 V2 systemd[22986]: Started wireplumber.service - Multimedia Service Session Manager.
+Dec 11 13:20:35 V2 (ubuntu-insights)[23056]: ubuntu-insights-collect.service: Failed to set up mount namespacing: /run/gdm3/home/gdm-greeter/.cache: No such file or directory
+Dec 11 13:20:35 V2 (ubuntu-insights)[23056]: ubuntu-insights-collect.service: Failed at step NAMESPACE spawning /usr/bin/ubuntu-insights: No such file or directory
+Dec 11 13:20:35 V2 systemd[22986]: Started filter-chain.service - PipeWire filter chain daemon.
+Dec 11 13:20:35 V2 systemd[22986]: Started pipewire-pulse.service - PipeWire PulseAudio.
+Dec 11 13:20:35 V2 systemd[22986]: Reached target default.target - Main User Target.
+Dec 11 13:20:35 V2 systemd[22986]: ubuntu-insights-collect.service: Main process exited, code=exited, status=226/NAMESPACE
+Dec 11 13:20:35 V2 (ubuntu-insights)[23057]: ubuntu-insights-upload.service: Failed to set up mount namespacing: /run/gdm3/home/gdm-greeter/.cache: No such file or directory
+Dec 11 13:20:35 V2 systemd[22986]: ubuntu-insights-collect.service: Failed with result 'exit-code'.
+Dec 11 13:20:35 V2 (ubuntu-insights)[23057]: ubuntu-insights-upload.service: Failed at step NAMESPACE spawning /usr/bin/ubuntu-insights: No such file or directory
+Dec 11 13:20:35 V2 systemd[22986]: Failed to start ubuntu-insights-collect.service - "Collect platform report using Ubuntu Insights while respecting consent".
+Dec 11 13:20:35 V2 systemd[22986]: ubuntu-insights-upload.service: Main process exited, code=exited, status=226/NAMESPACE
+Dec 11 13:20:35 V2 systemd[22986]: ubuntu-insights-upload.service: Failed with result 'exit-code'.
+Dec 11 13:20:35 V2 systemd[22986]: Failed to start ubuntu-insights-upload.service - "Upload collected and matured platform reports using Ubuntu Insights while respecting consent".
+Dec 11 13:20:35 V2 systemd[22986]: Startup finished in 162ms.
+Dec 11 13:20:35 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Successfully activated service 'org.freedesktop.systemd1'
+Dec 11 13:20:35 V2 rtkit-daemon[2927]: Successfully made thread 23054 of process 23054 owned by '60580' high priority at nice level -11.
+Dec 11 13:20:35 V2 rtkit-daemon[2927]: Successfully made thread 23079 of process 23054 owned by '60580' RT at priority 20.
+Dec 11 13:20:35 V2 rtkit-daemon[2927]: Successfully made thread 23071 of process 23071 owned by '60580' high priority at nice level -11.
+Dec 11 13:20:35 V2 rtkit-daemon[2927]: Successfully made thread 23069 of process 23069 owned by '60580' high priority at nice level -11.
+Dec 11 13:20:35 V2 rtkit-daemon[2927]: Successfully made thread 23096 of process 23071 owned by '60580' RT at priority 20.
+Dec 11 13:20:35 V2 gnome-session-i[23080]: Starting GNOME session target: gnome-session@gnome-login.target
+Dec 11 13:20:35 V2 systemd[22986]: Created slice app-gnome\x2dsession\x2dmanager.slice - Slice /app/gnome-session-manager.
+Dec 11 13:20:35 V2 systemd[22986]: Started update-notifier-crash.path - Path trigger for Apport crash notifications.
+Dec 11 13:20:35 V2 systemd[22986]: Started update-notifier-release.path - Path trigger for new release of Ubuntu notifications.
+Dec 11 13:20:35 V2 systemd[22986]: Started gcr-ssh-agent.service - GCR ssh-agent wrapper.
+Dec 11 13:20:35 V2 systemd[22986]: gnome-initial-setup-copy-worker.service - GNOME Initial Setup Copy Worker skipped, unmet condition check ConditionEnvironment=XDG_SESSION_CLASS=user
+Dec 11 13:20:35 V2 systemd[22986]: Started gnome-keyring-daemon.service - GNOME Keyring daemon.
+Dec 11 13:20:35 V2 systemd[22986]: Starting gnome-session-monitor.service - Monitor Session leader for GNOME Session...
+Dec 11 13:20:35 V2 systemd[22986]: Started ssh-agent.service - OpenSSH Agent.
+Dec 11 13:20:35 V2 rtkit-daemon[2927]: Successfully made thread 23111 of process 23069 owned by '60580' RT at priority 20.
+Dec 11 13:20:35 V2 systemd[22986]: Starting user-session-migration.service - User Session Migration...
+Dec 11 13:20:35 V2 systemd[22986]: Starting xdg-desktop-portal-rewrite-launchers.service - Rewrite dynamic launcher portal entries...
+Dec 11 13:20:35 V2 systemd[22986]: Starting xdg-user-dirs.service - User folders update...
+Dec 11 13:20:35 V2 systemd[22986]: Finished xdg-user-dirs.service - User folders update.
+Dec 11 13:20:35 V2 systemd[22986]: Started gnome-session-monitor.service - Monitor Session leader for GNOME Session.
+Dec 11 13:20:35 V2 gnome-keyring-daemon[23112]: GNOME_KEYRING_CONTROL=/run/user/60580/keyring
+Dec 11 13:20:35 V2 systemd[22986]: Finished xdg-desktop-portal-rewrite-launchers.service - Rewrite dynamic launcher portal entries.
+Dec 11 13:20:35 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Activating via systemd: service name='org.freedesktop.portal.Documents' unit='xdg-document-portal.service' requested by ':1.15' (uid=60580 pid=23055 comm="/snap/snapd/current/usr/bin/snap run snapd-desktop" label="unconfined")
+Dec 11 13:20:35 V2 systemd[22986]: Starting xdg-document-portal.service - flatpak document portal service...
+Dec 11 13:20:35 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Activating via systemd: service name='org.freedesktop.impl.portal.PermissionStore' unit='xdg-permission-store.service' requested by ':1.16' (uid=60580 pid=23156 comm="/usr/libexec/xdg-document-portal" label="unconfined")
+Dec 11 13:20:35 V2 systemd[22986]: Starting xdg-permission-store.service - sandboxed app permission store...
+Dec 11 13:20:35 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+Dec 11 13:20:35 V2 systemd[22986]: Started xdg-permission-store.service - sandboxed app permission store.
+Dec 11 13:20:35 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Successfully activated service 'org.freedesktop.portal.Documents'
+Dec 11 13:20:35 V2 systemd[22986]: Started xdg-document-portal.service - flatpak document portal service.
+Dec 11 13:20:35 V2 kernel: audit: type=1400 audit(1796966435.746:295): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=23168 comm="fusermount3" capability=1  capname="dac_override"
+Dec 11 13:20:35 V2 kernel: audit: type=1400 audit(1796966435.746:296): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=23168 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:20:35 V2 kernel: audit: type=1400 audit(1796966435.746:297): apparmor="DENIED" operation="capable" class="cap" profile="fusermount3" pid=23169 comm="fusermount3" capability=7  capname="setuid"
+Dec 11 13:20:35 V2 snapd-desktop-integration.snapd-desktop-integration[23055]: Sorry, home directories outside of /home needs configuration.
+Dec 11 13:20:35 V2 snapd-desktop-integration.snapd-desktop-integration[23055]: See https://snapcraft.io/docs/home-outside-home for details.
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/ldac
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSink/aptx_hd
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/aptx_hd
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSink/aptx
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/aptx
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSink/opus_g
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/opus_g
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSink/sbc
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/sbc
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/aptx_ll_1
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/aptx_ll_0
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/aptx_ll_duplex_1
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/aptx_ll_duplex_0
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/faststream
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/faststream_duplex
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSink/opus_05
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/opus_05
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSink/opus_05_duplex
+Dec 11 13:20:35 V2 bluetoothd[2189]: Endpoint registered: sender=:1.377 path=/MediaEndpoint/A2DPSource/opus_05_duplex
+Dec 11 13:20:35 V2 wireplumber[23069]: wp-device: SPA handle 'api.libcamera.enum.manager' could not be loaded; is it installed?
+Dec 11 13:20:35 V2 wireplumber[23069]: s-monitors-libcamera: PipeWire's libcamera SPA plugin is missing or broken. Some camera types may not be supported.
+Dec 11 13:20:35 V2 systemd[22986]: Finished user-session-migration.service - User Session Migration.
+Dec 11 13:20:35 V2 systemd[22986]: Reached target graphical-session-pre.target - Session services which should run early before the graphical session is brought up.
+Dec 11 13:20:35 V2 systemd[22986]: Reached target gnome-session-pre.target - Tasks to be run before GNOME Session starts.
+Dec 11 13:20:35 V2 systemd[22986]: Starting gnome-session-manager@gnome-login.service - GNOME Session Manager (session: gnome-login)...
+Dec 11 13:20:35 V2 kernel: usb 5-1: new high-speed USB device number 27 using xhci_hcd
+Dec 11 13:20:35 V2 systemd[22986]: Started gnome-session-manager@gnome-login.service - GNOME Session Manager (session: gnome-login).
+Dec 11 13:20:35 V2 systemd[22986]: Reached target gnome-session-manager.target - GNOME Session Manager is ready.
+Dec 11 13:20:35 V2 systemd[22986]: Starting org.gnome.Shell@gdm.service - GNOME Shell...
+Dec 11 13:20:35 V2 gnome-shell[23206]: Running GNOME Shell (using mutter 50.1) as a Wayland display server
+Dec 11 13:20:35 V2 gnome-shell[23206]: Unknown experimental feature 'scale-monitor-framebuffer'
+Dec 11 13:20:35 V2 gnome-shell[23206]: Unknown experimental feature 'xwayland-native-scaling'
+Dec 11 13:20:35 V2 rtkit-daemon[2927]: Successfully made thread 23221 of process 23206 owned by '60580' high priority at nice level -15.
+Dec 11 13:20:35 V2 gnome-shell[23206]: Thread 'KMS thread' will be using high priority scheduling
+Dec 11 13:20:35 V2 gnome-shell[23206]: Device '/dev/dri/card1' prefers shadow buffer
+Dec 11 13:20:35 V2 gnome-shell[23206]: Added device '/dev/dri/card1' (amdgpu) using atomic mode setting.
+Dec 11 13:20:35 V2 gnome-shell[23206]: Created gbm renderer for '/dev/dri/card1'
+Dec 11 13:20:35 V2 gnome-shell[23206]: GPU /dev/dri/card1 selected as primary
+Dec 11 13:20:35 V2 gnome-shell[23206]: Obtained a high priority EGL context
+Dec 11 13:20:35 V2 kernel: usb 5-1: New USB device found, idVendor=1a40, idProduct=0101, bcdDevice= 1.11
+Dec 11 13:20:35 V2 kernel: usb 5-1: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+Dec 11 13:20:35 V2 kernel: usb 5-1: Product: USB 2.0 Hub
+Dec 11 13:20:36 V2 kernel: hub 5-1:1.0: USB hub found
+Dec 11 13:20:36 V2 kernel: hub 5-1:1.0: 4 ports detected
+Dec 11 13:20:36 V2 boltd[2528]: probing: started [1000]
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Activating via systemd: service name='org.a11y.Bus' unit='at-spi-dbus-bus.service' requested by ':1.22' (uid=60580 pid=23206 comm="/usr/bin/gnome-shell --mode=gdm" label="unconfined")
+Dec 11 13:20:36 V2 systemd[22986]: Starting at-spi-dbus-bus.service - Accessibility services bus...
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Successfully activated service 'org.a11y.Bus'
+Dec 11 13:20:36 V2 systemd[22986]: Started at-spi-dbus-bus.service - Accessibility services bus.
+Dec 11 13:20:36 V2 gnome-shell[23206]: Using public X11 display :1024, (using unix:/tmp/.X11-unix/X1025 for managed services)
+Dec 11 13:20:36 V2 gnome-shell[23206]: Using Wayland display name 'wayland-0'
+Dec 11 13:20:36 V2 at-spi-bus-launcher[23265]: dbus-daemon[23265]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=60580 pid=23206 comm="/usr/bin/gnome-shell --mode=gdm" label="unconfined")
+Dec 11 13:20:36 V2 at-spi-bus-launcher[23265]: dbus-daemon[23265]: Successfully activated service 'org.a11y.atspi.Registry'
+Dec 11 13:20:36 V2 at-spi-bus-launcher[23274]: SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+Dec 11 13:20:36 V2 systemd[2720]: snap.snapd-desktop-integration.snapd-desktop-integration.service: Scheduled restart job, restart counter is at 2.
+Dec 11 13:20:36 V2 systemd[2720]: Started snap.snapd-desktop-integration.snapd-desktop-integration.service - Service for snap application snapd-desktop-integration.snapd-desktop-integration.
+Dec 11 13:20:36 V2 systemd[2720]: Starting dbus.service - D-Bus User Message Bus...
+Dec 11 13:20:36 V2 dbus-daemon[23319]: [session uid=1000 pid=23319 pidfd=5] AppArmor D-Bus mediation is enabled
+Dec 11 13:20:36 V2 systemd[2720]: Started dbus.service - D-Bus User Message Bus.
+Dec 11 13:20:36 V2 dbus-daemon[23319]: [session uid=1000 pid=23319 pidfd=5] Activating systemd to hand-off: service name='org.freedesktop.portal.Documents' unit='xdg-document-portal.service' requested by ':1.0' (uid=1000 pid=23278 comm="/snap/snapd/current/usr/bin/snap run snapd-desktop" label="unconfined")
+Dec 11 13:20:36 V2 dbus-daemon[23319]: [session uid=1000 pid=23319 pidfd=5] Successfully activated service 'org.freedesktop.systemd1'
+Dec 11 13:20:36 V2 systemd[2720]: Starting xdg-document-portal.service - flatpak document portal service...
+Dec 11 13:20:36 V2 dbus-daemon[23319]: [session uid=1000 pid=23319 pidfd=5] Activating via systemd: service name='org.freedesktop.impl.portal.PermissionStore' unit='xdg-permission-store.service' requested by ':1.2' (uid=1000 pid=23320 comm="/usr/libexec/xdg-document-portal" label="unconfined")
+Dec 11 13:20:36 V2 systemd[2720]: Starting xdg-permission-store.service - sandboxed app permission store...
+Dec 11 13:20:36 V2 dbus-daemon[23319]: [session uid=1000 pid=23319 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+Dec 11 13:20:36 V2 systemd[2720]: Started xdg-permission-store.service - sandboxed app permission store.
+Dec 11 13:20:36 V2 dbus-daemon[23319]: [session uid=1000 pid=23319 pidfd=5] Successfully activated service 'org.freedesktop.portal.Documents'
+Dec 11 13:20:36 V2 systemd[2720]: Started xdg-document-portal.service - flatpak document portal service.
+Dec 11 13:20:36 V2 gnome-shell[23206]: Unset XDG_SESSION_ID, getCurrentSessionProxy() called outside a user session. Asking logind directly.
+Dec 11 13:20:36 V2 dbus-daemon[2195]: [system] Activating via systemd: service name='org.freedesktop.locale1' unit='dbus-org.freedesktop.locale1.service' requested by ':1.380' (uid=60580 pid=23206 comm="/usr/bin/gnome-shell --mode=gdm" label="unconfined")
+Dec 11 13:20:36 V2 systemd[1]: Starting systemd-localed.service - Locale Service...
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Activating service name='org.gnome.Shell.Screencast' requested by ':1.21' (uid=60580 pid=23206 comm="/usr/bin/gnome-shell --mode=gdm" label="unconfined")
+Dec 11 13:20:36 V2 systemd[1]: Started systemd-localed.service - Locale Service.
+Dec 11 13:20:36 V2 dbus-daemon[2195]: [system] Successfully activated service 'org.freedesktop.locale1'
+Dec 11 13:20:36 V2 gnome-shell[23206]: Registering session with GDM
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Activating service name='org.gnome.Shell.Notifications' requested by ':1.21' (uid=60580 pid=23206 comm="/usr/bin/gnome-shell --mode=gdm" label="unconfined")
+Dec 11 13:20:36 V2 systemd[22986]: Started org.gnome.Shell@gdm.service - GNOME Shell.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target gnome-session-initialized.target - GNOME Session is initialized.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target gnome-session-basic-services.target - GNOME basic session services.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target gnome-session@gnome-login.target - GNOME Session (session: gnome-login).
+Dec 11 13:20:36 V2 systemd[22986]: Starting gnome-session-signal-init.service - Signal initialization done to GNOME Session Manager...
+Dec 11 13:20:36 V2 systemd[22986]: Starting org.freedesktop.IBus.session.GNOME.service - IBus Daemon for GNOME...
+Dec 11 13:20:36 V2 systemd[22986]: Starting org.gnome.SettingsDaemon.A11ySettings.service - GNOME accessibility service...
+Dec 11 13:20:36 V2 systemd[22986]: Starting org.gnome.SettingsDaemon.Keyboard.service - GNOME keyboard configuration service...
+Dec 11 13:20:36 V2 systemd[22986]: Starting org.gnome.SettingsDaemon.MediaKeys.service - GNOME keyboard shortcuts service...
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Successfully activated service 'org.gnome.Shell.Notifications'
+Dec 11 13:20:36 V2 systemd[22986]: Starting org.gnome.SettingsDaemon.Power.service - GNOME power management service...
+Dec 11 13:20:36 V2 systemd[22986]: Starting org.gnome.SettingsDaemon.Rfkill.service - GNOME RFKill support service...
+Dec 11 13:20:36 V2 systemd[22986]: Starting org.gnome.SettingsDaemon.Sharing.service - GNOME file sharing service...
+Dec 11 13:20:36 V2 systemd[22986]: Starting org.gnome.SettingsDaemon.Smartcard.service - GNOME smartcard service...
+Dec 11 13:20:36 V2 systemd[22986]: Starting org.gnome.SettingsDaemon.UsbProtection.service - GNOME USB protection service...
+Dec 11 13:20:36 V2 gnome-session-service[23200]: Entering running state
+Dec 11 13:20:36 V2 systemd[22986]: Finished gnome-session-signal-init.service - Signal initialization done to GNOME Session Manager.
+Dec 11 13:20:36 V2 systemd[22986]: Started org.gnome.SettingsDaemon.Keyboard.service - GNOME keyboard configuration service.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target org.gnome.SettingsDaemon.Keyboard.target - GNOME keyboard configuration target.
+Dec 11 13:20:36 V2 systemd[22986]: Started org.gnome.SettingsDaemon.A11ySettings.service - GNOME accessibility service.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target org.gnome.SettingsDaemon.A11ySettings.target - GNOME accessibility target.
+Dec 11 13:20:36 V2 systemd[22986]: Started org.gnome.SettingsDaemon.Rfkill.service - GNOME RFKill support service.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target org.gnome.SettingsDaemon.Rfkill.target - GNOME RFKill support target.
+Dec 11 13:20:36 V2 systemd[22986]: Started org.gnome.SettingsDaemon.UsbProtection.service - GNOME USB protection service.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target org.gnome.SettingsDaemon.UsbProtection.target - GNOME USB protection target.
+Dec 11 13:20:36 V2 dbus-daemon[2195]: [system] Activating via systemd: service name='org.freedesktop.hostname1' unit='dbus-org.freedesktop.hostname1.service' requested by ':1.392' (uid=60580 pid=23424 comm="/usr/libexec/gsd-rfkill" label="unconfined")
+Dec 11 13:20:36 V2 systemd[22986]: Started org.gnome.SettingsDaemon.Smartcard.service - GNOME smartcard service.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target org.gnome.SettingsDaemon.Smartcard.target - GNOME smartcard target.
+Dec 11 13:20:36 V2 systemd[22986]: Started org.gnome.SettingsDaemon.Sharing.service - GNOME file sharing service.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target org.gnome.SettingsDaemon.Sharing.target - GNOME file sharing target.
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Activating service name='org.gnome.ScreenSaver' requested by ':1.32' (uid=60580 pid=23428 comm="/usr/libexec/gsd-usb-protection" label="unconfined")
+Dec 11 13:20:36 V2 systemd[1]: Starting systemd-hostnamed.service - Hostname Service...
+Dec 11 13:20:36 V2 systemd[22986]: Started org.gnome.SettingsDaemon.Power.service - GNOME power management service.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target org.gnome.SettingsDaemon.Power.target - GNOME power management target.
+Dec 11 13:20:36 V2 systemd[22986]: Started org.gnome.SettingsDaemon.MediaKeys.service - GNOME keyboard shortcuts service.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target org.gnome.SettingsDaemon.MediaKeys.target - GNOME keyboard shortcuts target.
+Dec 11 13:20:36 V2 gsd-sharing[23425]: Failed to stop gnome-user-share-webdav.service: GDBus.Error:org.freedesktop.systemd1.NoSuchUnit: Unit gnome-user-share-webdav.service not loaded.
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Activating via systemd: service name='org.freedesktop.portal.Desktop' unit='xdg-desktop-portal.service' requested by ':1.36' (uid=60580 pid=23365 comm="/usr/bin/gjs -m /usr/share/gnome-shell/org.gnome.S" label="unconfined")
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Successfully activated service 'org.gnome.ScreenSaver'
+Dec 11 13:20:36 V2 systemd[1]: Started systemd-hostnamed.service - Hostname Service.
+Dec 11 13:20:36 V2 dbus-daemon[2195]: [system] Successfully activated service 'org.freedesktop.hostname1'
+Dec 11 13:20:36 V2 kernel: rfkill: input handler disabled
+Dec 11 13:20:36 V2 gnome-shell[23206]: Unset XDG_SESSION_ID, getCurrentSessionProxy() called outside a user session. Asking logind directly.
+Dec 11 13:20:36 V2 kernel: usb 5-1.1: new full-speed USB device number 28 using xhci_hcd
+Dec 11 13:20:36 V2 dbus-daemon[2195]: [system] Activating via systemd: service name='net.reactivated.Fprint' unit='fprintd.service' requested by ':1.380' (uid=60580 pid=23206 comm="/usr/bin/gnome-shell --mode=gdm" label="unconfined")
+Dec 11 13:20:36 V2 gsd-usb-protection[23428]: Failed to fetch USBGuard parameters: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.usbguard1 was not provided by any .service files
+Dec 11 13:20:36 V2 gnome-shell[23206]: Will monitor session c3
+Dec 11 13:20:36 V2 gsd-media-keys[23416]: Failed to grab accelerator for keybinding settings:hibernate
+Dec 11 13:20:36 V2 gsd-media-keys[23416]: Failed to grab accelerator for keybinding settings:playback-repeat
+Dec 11 13:20:36 V2 gnome-shell[23206]: Error looking up permission: GDBus.Error:org.freedesktop.portal.Error.NotFound: No entry for geolocation
+Dec 11 13:20:36 V2 systemd[1]: Starting fprintd.service - Fingerprint Authentication Daemon...
+Dec 11 13:20:36 V2 gnome-shell[23206]: Will monitor session c3
+Dec 11 13:20:36 V2 NetworkManager[2464]: <info>  [1796966436.4365] agent-manager: agent[e78ff0b2edbf64c7,:1.380/org.gnome.Shell.NetworkAgent/60580]: agent registered
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Activating service name='org.freedesktop.portal.IBus' requested by ':1.38' (uid=60580 pid=23412 comm="/usr/bin/ibus-daemon --panel disable" label="unconfined")
+Dec 11 13:20:36 V2 systemd[22986]: Started org.freedesktop.IBus.session.GNOME.service - IBus Daemon for GNOME.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target gnome-session.target - GNOME Session.
+Dec 11 13:20:36 V2 systemd[22986]: Reached target graphical-session.target - Current graphical user session.
+Dec 11 13:20:36 V2 systemd[22986]: gnome-initial-setup-first-login.service - GNOME Initial Setup skipped, unmet condition check ConditionEnvironment=XDG_SESSION_CLASS=user
+Dec 11 13:20:36 V2 systemd[22986]: gnome-initial-setup-upgrade-login.service - GNOME Initial Setup skipped, unmet condition check ConditionEnvironment=XDG_SESSION_CLASS=user
+Dec 11 13:20:36 V2 systemd[22986]: spice-vdagent.service - Spice guest session agent skipped, unmet condition check ConditionPathExists=/run/spice-vdagentd/spice-vdagent-sock
+Dec 11 13:20:36 V2 systemd[22986]: Starting xdg-desktop-portal.service - Portal service...
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Successfully activated service 'org.freedesktop.portal.IBus'
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Activating via systemd: service name='org.freedesktop.impl.portal.desktop.gnome' unit='xdg-desktop-portal-gnome.service' requested by ':1.40' (uid=60580 pid=24798 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+Dec 11 13:20:36 V2 systemd[22986]: Starting xdg-desktop-portal-gnome.service - Portal service (GNOME implementation)...
+Dec 11 13:20:36 V2 gnome-shell[23206]: Type GITypeInfo of property NM.Object::client does not match return type GITypeInfo of getter get_client. Falling back to slow path
+Dec 11 13:20:36 V2 dbus-daemon[2195]: [system] Successfully activated service 'net.reactivated.Fprint'
+Dec 11 13:20:36 V2 systemd[1]: Started fprintd.service - Fingerprint Authentication Daemon.
+Dec 11 13:20:36 V2 dbus-daemon[2195]: [system] Activating via systemd: service name='org.freedesktop.GeoClue2' unit='geoclue.service' requested by ':1.380' (uid=60580 pid=23206 comm="/usr/bin/gnome-shell --mode=gdm" label="unconfined")
+Dec 11 13:20:36 V2 systemd[1]: Starting geoclue.service - Location Lookup Service...
+Dec 11 13:20:36 V2 dbus-daemon[2195]: [system] Successfully activated service 'org.freedesktop.GeoClue2'
+Dec 11 13:20:36 V2 systemd[1]: Started geoclue.service - Location Lookup Service.
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Activating service name='org.gnome.Settings.GlobalShortcutsProvider' requested by ':1.41' (uid=60580 pid=24820 comm="/usr/libexec/xdg-desktop-portal-gnome" label="unconfined")
+Dec 11 13:20:36 V2 kernel: usb 5-1.1: New USB device found, idVendor=222a, idProduct=0001, bcdDevice= 0.02
+Dec 11 13:20:36 V2 kernel: usb 5-1.1: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+Dec 11 13:20:36 V2 kernel: usb 5-1.1: Product: ILITEK-TP
+Dec 11 13:20:36 V2 kernel: usb 5-1.1: Manufacturer: ILITEK
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Successfully activated service 'org.gnome.Settings.GlobalShortcutsProvider'
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gnome'
+Dec 11 13:20:36 V2 systemd[22986]: Started xdg-desktop-portal-gnome.service - Portal service (GNOME implementation).
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Activating via systemd: service name='org.freedesktop.impl.portal.desktop.gtk' unit='xdg-desktop-portal-gtk.service' requested by ':1.40' (uid=60580 pid=24798 comm="/usr/libexec/xdg-desktop-portal" label="unconfined")
+Dec 11 13:20:36 V2 systemd[22986]: Starting xdg-desktop-portal-gtk.service - Portal service (GTK/GNOME implementation)...
+Dec 11 13:20:36 V2 kernel: input: ILITEK ILITEK-TP as /devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000D/input/input49
+Dec 11 13:20:36 V2 kernel: input: ILITEK ILITEK-TP Mouse as /devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000D/input/input51
+Dec 11 13:20:36 V2 kernel: hid-multitouch 0003:222A:0001.000D: input,hiddev1,hidraw3: USB HID v1.10 Mouse [ILITEK ILITEK-TP] on usb-0000:c7:00.3-1.1/input0
+Dec 11 13:20:36 V2 mtp-probe[25170]: checking bus 5, device 28: "/sys/devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1"
+Dec 11 13:20:36 V2 mtp-probe[25170]: bus: 5, device: 28 was not an MTP device
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gtk'
+Dec 11 13:20:36 V2 systemd[22986]: Started xdg-desktop-portal-gtk.service - Portal service (GTK/GNOME implementation).
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Successfully activated service 'org.freedesktop.portal.Desktop'
+Dec 11 13:20:36 V2 systemd[22986]: Started xdg-desktop-portal.service - Portal service.
+Dec 11 13:20:36 V2 dbus-daemon[23053]: [session uid=60580 pid=23053 pidfd=5] Successfully activated service 'org.gnome.Shell.Screencast'
+Dec 11 13:20:36 V2 mtp-probe[25192]: checking bus 5, device 28: "/sys/devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1"
+Dec 11 13:20:36 V2 mtp-probe[25192]: bus: 5, device: 28 was not an MTP device
+Dec 11 13:20:36 V2 kernel: usb 5-1.4: new full-speed USB device number 29 using xhci_hcd
+Dec 11 13:20:36 V2 gnome-shell[23206]: Registering display with GDM
+Dec 11 13:20:37 V2 kernel: usb 5-1.4: New USB device found, idVendor=1d5c, idProduct=7102, bcdDevice= 1.00
+Dec 11 13:20:37 V2 kernel: usb 5-1.4: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+Dec 11 13:20:37 V2 kernel: usb 5-1.4: Product: Generic Billboard Device
+Dec 11 13:20:37 V2 kernel: usb 5-1.4: Manufacturer: Fresco Logic, Inc
+Dec 11 13:20:38 V2 fwupd[10283]: 05:20:38.092 FuEngine             failed to add device /sys/devices/pci0000:00/0000:00:08.3/0000:c7:00.3/usb5/5-1/5-1.1/5-1.1:1.0/0003:222A:0001.000D/hidraw/hidraw3: failed to setup: failed to get supported vendor: ff
+Dec 11 13:20:40 V2 boltd[2528]: probing: timeout, done: [2924454] (2000000)

@@ -1,0 +1,193 @@
+Dec 12 00:10:55 V2 workbuddy.desktop[9409]:   target: '127.0.0.1',
+Dec 12 00:10:55 V2 workbuddy.desktop[9409]:   language: 'zh-CN'
+Dec 12 00:10:55 V2 workbuddy.desktop[9409]: }
+Dec 12 00:10:55 V2 workbuddy.desktop[9409]: [NetLog] POST https://www.workbuddy.cn/v2/report -> DIRECT (status=200, ms=393, source=RestOperations)
+Dec 12 00:10:58 V2 im-config[10153]: @ IM_CONFIG_ENTRY='profile' XDG_SESSION_TYPE ='wayland' UID=1000 PID=10099 PPID=9739
+Dec 12 00:10:58 V2 im-config[10154]:   GTK_IM_MODULE='ibus' QT_IM_MODULE='ibus' CLUTTER_IM_MODULE='xim' SDL_IM_MODULE='' XMODIFIERS='@im=ibus'
+Dec 12 00:10:58 V2 im-config[10157]:   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP='Unity'
+Dec 12 00:11:03 V2 im-config[10670]: @ IM_CONFIG_ENTRY='profile' XDG_SESSION_TYPE ='wayland' UID=1000 PID=10616 PPID=10503
+Dec 12 00:11:03 V2 im-config[10671]:   GTK_IM_MODULE='ibus' QT_IM_MODULE='ibus' CLUTTER_IM_MODULE='xim' SDL_IM_MODULE='' XMODIFIERS='@im=ibus'
+Dec 12 00:11:03 V2 im-config[10673]:   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP='Unity'
+Dec 12 00:11:11 V2 geoclue[4847]: Service not used for 60 seconds. Shutting down..
+Dec 12 00:11:11 V2 systemd[1]: geoclue.service: Deactivated successfully.
+Dec 12 00:11:22 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/logs -> DIRECT (status=200, ms=249, source=GalileoExporter)
+Dec 12 00:11:23 V2 workbuddy.desktop[9409]: [UpdateService.linux] Checking for updates: https://www.workbuddy.cn/v2/update?platform=workbuddy-linux-x64-deb&version=5.6.2&x-user-id=a880fab8-48cb-4e9d-a0be-90e4699032de
+Dec 12 00:11:23 V2 workbuddy.desktop[9409]: [NetProxy] getAxiosAgentsForUrl: DIRECT_TRUSTED url=https://www.workbuddy.cn/v2/update?platform=workbuddy-linux-x64-deb&version=5.6.2&x-user-id=a880fab8-48cb-4e9d-a0be-90e4699032de reason=no-proxy
+Dec 12 00:11:23 V2 workbuddy.desktop[9409]: [NetLog] GET https://www.workbuddy.cn/v2/update?platform=workbuddy-linux-x64-deb&version=5.6.2&x-user-id=a880fab8-48cb-4e9d-a0be-90e4699032de -> DIRECT (status=200, ms=93, source=UpdateServiceLinux)
+Dec 12 00:11:23 V2 workbuddy.desktop[9409]: [UpdateService.linux] Update response: {"version":"5.11.8.45417984","url":"https://download.codebuddy.cn/workbuddy/saas/linux-x64-deb/WorkBuddy-linux-x64-deb-5.11.8.45417984-2cb2a2cb.deb","productVersion":"5.11.8.45417984","sha256hash":"916d1a8e08f33b0b6376d6fe99d30fe3e15ba680a03f7ebe50237ee8d7576a22","timestamp":1796141184,"hash":"","name":"","supportsFastUpdate":false}
+Dec 12 00:11:23 V2 workbuddy.desktop[9409]: [UpdateService.linux] External update available via official-website
+Dec 12 00:11:24 V2 chronyd[2311]: Selected source 185.125.190.123 (2.ntp.ubuntu.com)
+Dec 12 00:11:24 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=146, source=GalileoExporter)
+Dec 12 00:11:24 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/traces -> DIRECT (status=200, ms=414, source=GalileoExporter)
+Dec 12 00:11:25 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/traces -> DIRECT (status=200, ms=193, source=GalileoExporter)
+Dec 12 00:11:54 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=242, source=GalileoExporter)
+Dec 12 00:12:14 V2 systemd[2697]: Started app-gnome-xdg\x2dterminal\x2dexec-11917.scope - Application launched by gsd-media-keys.
+Dec 12 00:12:14 V2 systemd[2697]: Started ptyxis-spawn-713107bb-0863-4eeb-a319-edc1a0d396f7.scope - [systemd-run] /usr/bin/bash.
+Dec 12 00:12:23 V2 sudo[12035]: pam_unix(sudo:session): session opened for user root(uid=0) by aaa(uid=1000)
+Dec 12 00:12:23 V2 sudo[12035]: aaa : TTY=/dev/pts/1 ; PWD=/home/aaa ; USER=root ; COMMAND=/usr/bin/dmesg
+Dec 12 00:12:23 V2 sudo[12035]: pam_unix(sudo:session): session closed for user root
+Dec 12 00:12:24 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=235, source=GalileoExporter)
+Dec 12 00:12:54 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=442, source=GalileoExporter)
+Dec 12 00:13:24 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=241, source=GalileoExporter)
+Dec 12 00:13:54 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=202, source=GalileoExporter)
+Dec 12 00:14:24 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=222, source=GalileoExporter)
+Dec 12 00:14:54 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=240, source=GalileoExporter)
+Dec 12 00:15:09 V2 anacron[2177]: Job `cron.daily' started
+Dec 12 00:15:09 V2 anacron[15304]: Updated timestamp for job `cron.daily' to 2026-12-12
+Dec 12 00:15:09 V2 systemd[1]: Starting update-notifier-download.service - Download data for packages that failed at package install time...
+Dec 12 00:15:09 V2 systemd[2697]: ubuntu-insights-collect.service: unit configures an IP firewall, but not running as root.
+Dec 12 00:15:09 V2 systemd[2697]: ubuntu-insights-collect.service: (This warning is only shown for the first unit using IP firewalling.)
+Dec 12 00:15:09 V2 systemd[2697]: Starting ubuntu-insights-collect.service - "Collect platform report using Ubuntu Insights while respecting consent"...
+Dec 12 00:15:09 V2 systemd[2697]: Starting update-notifier-crash.service - Notification regarding a crash report...
+Dec 12 00:15:09 V2 update-notifier-crash[15325]: /usr/bin/whoopsie
+Dec 12 00:15:09 V2 anacron[2177]: Job `cron.daily' terminated
+Dec 12 00:15:09 V2 update-notifier-crash[15330]: clash-verge
+Dec 12 00:15:09 V2 systemd[1]: update-notifier-download.service: Deactivated successfully.
+Dec 12 00:15:09 V2 systemd[1]: Finished update-notifier-download.service - Download data for packages that failed at package install time.
+Dec 12 00:15:09 V2 dbus-daemon[2189]: [system] Activating via systemd: service name='org.freedesktop.timedate1' unit='dbus-org.freedesktop.timedate1.service' requested by ':1.17' (uid=0 pid=2221 comm="/snap/snapd/current/usr/lib/snapd/snapd" label="unconfined")
+Dec 12 00:15:09 V2 systemd[1]: Starting systemd-timedated.service - Time & Date Service...
+Dec 12 00:15:10 V2 systemd[1]: Started systemd-timedated.service - Time & Date Service.
+Dec 12 00:15:10 V2 dbus-daemon[2189]: [system] Successfully activated service 'org.freedesktop.timedate1'
+Dec 12 00:15:10 V2 systemd[2697]: launchpadlib-cache-clean.service - Clean up old files in the Launchpadlib cache skipped, unmet condition check ConditionPathExists=/home/aaa/.launchpadlib/api.launchpad.net/cache
+Dec 12 00:15:10 V2 ubuntu-insights[15312]: {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:   "insightsVersion": "0.9.3ubuntu",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:   "collectionTime": 1797005709,
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:   "systemInfo": {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:     "hardware": {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       "product": {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "family": "MINI",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "name": "EVO-X2",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "vendor": "GMKtec"
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       },
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       "cpu": {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "name": "AMD RYZEN AI MAX+ PRO 395 w/ Radeon 8060S",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "vendor": "AuthenticAMD",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "architecture": "x86_64",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "cpus": 32,
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "sockets": 1,
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "coresPerSocket": 16,
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "threadsPerCore": 2
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       },
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       "gpus": [
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:           "device": "0x1586",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:           "vendor": "0x1002",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:           "driver": "amdgpu"
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         }
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       ],
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       "memory": {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "size": 124119
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       },
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       "disks": [
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:           "size": 1992294,
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:           "type": "disk",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:           "children": [
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:             {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:               "size": 100,
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:               "type": "part"
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:             },
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:             {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:               "size": 16,
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:               "type": "part"
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:             },
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:             {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:               "size": 231833,
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:               "type": "part"
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:             },
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:             {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:               "size": 592896,
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:               "type": "part"
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:             },
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:             {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:               "size": 2252,
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:               "type": "part"
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:             },
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:             {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:               "size": 1153433,
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:               "type": "part"
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:             }
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:           ]
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         }
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       ],
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       "screens": [
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:           "physicalResolution": "3840x2160",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:           "refreshRate": "59.98"
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         }
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       ]
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:     },
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:     "software": {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       "os": {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "family": "linux",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "distribution": "Ubuntu",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "version": "26.04"
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       },
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       "timezone": "CST",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       "language": "en_US",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       "bios": {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "vendor": "American Megatrends International, LLC.",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "version": "EVO-X2S 1.13"
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       }
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:     },
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:     "platform": {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       "desktop": {
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "desktopEnvironment": "ubuntu:GNOME",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "sessionName": "ubuntu",
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:         "sessionType": "wayland"
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:       }
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:     }
+Dec 12 00:15:10 V2 ubuntu-insights[15312]:   }
+Dec 12 00:15:10 V2 ubuntu-insights[15312]: }
+Dec 12 00:15:10 V2 ubuntu-insights[15312]: 2026/12/12 00:15:10 ERROR failed to collect insights: insights write failed: report already exists for this period
+Dec 12 00:15:10 V2 systemd[2697]: Finished ubuntu-insights-collect.service - "Collect platform report using Ubuntu Insights while respecting consent".
+Dec 12 00:15:13 V2 systemd[2697]: Finished update-notifier-crash.service - Notification regarding a crash report.
+Dec 12 00:15:13 V2 systemd[2697]: update-notifier-crash.service: Consumed 1.046s CPU time over 3.745s wall clock time, 97M memory peak.
+Dec 12 00:15:19 V2 snapd[2221]: storehelpers.go:937: cannot refresh: snap has no updates available: "bare", "core24", "desktop-security-center", "firefox", "firmware-updater", "gnome-46-2404", "gtk-common-themes", "hwctl", "mesa-2404", "prompting-client", "snap-store", "snapd", "snapd-desktop-integration"
+Dec 12 00:15:24 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=189, source=GalileoExporter)
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]: [window] [TencentDocsLanguageBridge] cookie synced {
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]:   label: 'defaultSession (auth webview)',
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]:   target: 'docs.qq.com',
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]:   language: 'zh-CN'
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]: }
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]: [window] [TencentDocsLanguageBridge] cookie synced {
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]:   label: 'previewSession (browser preview)',
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]:   target: 'docs.qq.com',
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]:   language: 'zh-CN'
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]: }
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]: [window] [TencentDocsLanguageBridge] cookie synced {
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]:   label: 'defaultSession (auth webview)',
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]:   target: '127.0.0.1',
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]:   language: 'zh-CN'
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]: }
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]: [window] [TencentDocsLanguageBridge] cookie synced {
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]:   label: 'previewSession (browser preview)',
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]:   target: '127.0.0.1',
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]:   language: 'zh-CN'
+Dec 12 00:15:38 V2 workbuddy.desktop[9409]: }
+Dec 12 00:15:39 V2 im-config[15983]: @ IM_CONFIG_ENTRY='profile' XDG_SESSION_TYPE ='wayland' UID=1000 PID=15929 PPID=15863
+Dec 12 00:15:39 V2 im-config[15984]:   GTK_IM_MODULE='ibus' QT_IM_MODULE='ibus' CLUTTER_IM_MODULE='xim' SDL_IM_MODULE='' XMODIFIERS='@im=ibus'
+Dec 12 00:15:39 V2 im-config[15987]:   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP='Unity'
+Dec 12 00:15:40 V2 systemd[1]: systemd-timedated.service: Deactivated successfully.
+Dec 12 00:15:54 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=261, source=GalileoExporter)
+Dec 12 00:16:24 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=288, source=GalileoExporter)
+Dec 12 00:16:55 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=635, source=GalileoExporter)
+Dec 12 00:17:01 V2 CRON[16828]: pam_unix(cron:session): session opened for user root(uid=0) by root(uid=0)
+Dec 12 00:17:01 V2 CRON[16830]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+Dec 12 00:17:01 V2 CRON[16828]: pam_unix(cron:session): session closed for user root
+Dec 12 00:17:24 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=197, source=GalileoExporter)
+Dec 12 00:17:46 V2 systemd[2697]: Started app-gnome-google\x2dchrome-17487.scope - Application launched by gnome-shell.
+Dec 12 00:17:47 V2 systemd[2697]: Started app-com.google.Chrome-17487.scope.
+Dec 12 00:17:47 V2 google-chrome.desktop[17494]: Created TensorFlow Lite XNNPACK delegate for CPU.
+Dec 12 00:17:54 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=178, source=GalileoExporter)
+Dec 12 00:18:16 V2 chrome[17487]: [17487:17521:1212/001816.914242:INFO:chrome/browser/extensions/extension_garbage_collector.cc:212] Garbage collection for extensions on file thread is complete.
+Dec 12 00:18:24 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=187, source=GalileoExporter)
+Dec 12 00:18:54 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=207, source=GalileoExporter)
+Dec 12 00:18:56 V2 systemd[2697]: Starting ubuntu-insights-upload.service - "Upload collected and matured platform reports using Ubuntu Insights while respecting consent"...
+Dec 12 00:18:56 V2 systemd[2697]: Finished ubuntu-insights-upload.service - "Upload collected and matured platform reports using Ubuntu Insights while respecting consent".
+Dec 12 00:19:24 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=193, source=GalileoExporter)
+Dec 12 00:19:54 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=184, source=GalileoExporter)
+Dec 12 00:20:09 V2 systemd[1]: Starting sysstat-collect.service - system activity accounting tool...
+Dec 12 00:20:09 V2 systemd[1]: sysstat-collect.service: Deactivated successfully.
+Dec 12 00:20:09 V2 systemd[1]: Finished sysstat-collect.service - system activity accounting tool.
+Dec 12 00:20:24 V2 workbuddy.desktop[9409]: [NetLog] POST https://galileotelemetry.tencent.com/v1/metrics -> DIRECT (status=200, ms=282, source=GalileoExporter)
