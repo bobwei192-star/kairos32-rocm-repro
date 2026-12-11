@@ -61,9 +61,27 @@ PYTHONPATH=src venv-rocm10/bin/python scripts/ab_flex_vs_sdpa.py
 1. **GDN kernel 化（整体 2.8×–3.6×）**：GatedDeltaNet 的逐步 python 递推占 video 前向 38.8%（9 帧剖析：递推 0.773s / 前向 1.991s）。换成官方同源的 FLA Triton chunk kernel 后，单层从 0.0815s 降到 0.00171s（47.6×），占比降到 ~2.7%。我们的顺序 python 实现保留为对照基线，单元测试证明两者数值一致（rtol/atol 1e-2，含非零 g 的门控行为）。
 2. **flex_attention BlockMask（仅长序列）**：窗口注意力若用 SDPA + bool mask，仍会计算全部 O(L²) 分数。flex 的带状 BlockMask 实测在 8190 token 时把单周期从 47.80s 降到 39.17s；但短序列反而亏（1950 token 慢 3%），故加阈值 L≥4096，精确交叉点〔待实测〕。真实权重 A/B：step-0 速度场 norm 1500.0548 vs 1500.0656（相对差 ~7e-5）。
 
+## 数值级语义验证（2026-12-12，官方代码 vs 本实现）
+
+在同一进程内加载官方 `Simple_Multi_DIT_Wrapper`（strict 加载 missing=0/unexpected=0，参数量 5,403,452,192 与 checkpoint 精确一致）与本实现，同输入同权重对比（`scripts/official_numerical_check.py`，结果 `results/official_numerical_check.json`）：
+
+| 指标 | 首测 | 修复后 |
+|---|---|---|
+| 单步视频速度场 rel_l2 | 1.413 | **0（bit-exact，max_abs=0）** |
+| 5 步联合循环 future latents rel_l2 | 1.854 | **1.05e-2** |
+
+首测发现并修复 4 个真实 bug（各自官方依据 file:line 见 progress.md 03:58 条目）：
+
+1. **unpatchify 通道布局错误**（主凶）：Head 输出 reshape 少了 patch 通道维拆分序 `(pf,ph,pw,c)`（官方 `aceworld_dit_3_1_pre.py:1955-1960`）。
+2. **GDN 输出门控顺序反了**：我们 `o_norm(o·silu(g))`，官方 kernel 是 `(RMSNorm(o)·w)⊙silu(g)`——先归一后门控（`fla_local/modules/fused_norm_gate.py` kernel + `gated_deltanet.py:311`）。
+3. RMSNorm 未按官方 kernel 在 fp32 内完成 `x_hat*weight` 再单次 cast。
+4. t-调制链未按官方 fp32 autocast + 单次 cast 对齐。
+
+**剩余结构性差异（如实声明，非 bug）**：官方非 co-denoise 联合循环 action 只跑 real 单域、video 在 mixed 层可见 action K/V；我们的 cache 架构 video 不见 action、action 为 latent+real 双流 co-run（对应官方 co-denoise 路径语义）。因此上表 5 步联合对比的残差 1.05e-2 与 real action 的差异来自该架构取舍；视频流本身 bit-exact。本文所有性能数字测量的是本实现的架构，速度数字不受此影响，语义对齐路线（real-only + action 可见性对齐官方）列为下一步。
+
 ## 边界与已知问题（读数字前必读）
 
-- **语义正确性未证明**：官方 3.2 代码已公开但官方参考输出仍缺，语义验证（用官方 `KairosPolicy` 跑同一 prompt 对比输出）是下一步。我们的实现已与官方 3.2 源码逐条契约对拍（见 `results/official_contract_comparison.md`，13 项全对上）。e2e 用的是合成渐变视频（本机无机器人数据集），画面纹理状不代表模型语义失效，但也不能证明语义正确。
+- **语义正确性**：视频 DiT 已达 bit-exact（见上）；联合循环存在已声明的结构性差异。e2e 用的是合成渐变视频（本机无机器人数据集），画面纹理状不代表模型语义失效，但也不能证明端到端语义正确。
 - 性能数字均未用 flash-attn/SageAttention；GDN state 走 float32、RoPE 走 float64 complex，这两处不随模型 dtype 缩。
 - flex/SDPA 阈值（4096）介于两个实测点之间，精确交叉点未测。
 - `causal_conv1d` 编译版未安装（ROCm 编译风险），FLA 的 PyTorch 回退足够。

@@ -122,6 +122,18 @@ def video_attention_mask(
     return visible
 
 
+def time_modulation_fp32(time_embedding, time_projection, emb_input, out_dtype):
+    """Official mot_pre_video_dit / mot_pre_action_dit run the time-embedding
+    chain under fp32 autocast and only afterwards cast to the latent dtype
+    (multi_dit_wrapper.py:896/:917-918/:923-924 and :1027).  On CPU the
+    autocast is a no-op, matching the older bf16 behaviour of the tests."""
+    with torch.amp.autocast(device_type='cuda', dtype=torch.float32,
+                            enabled=torch.cuda.is_available()):
+        t = time_embedding(emb_input)
+        t_mod = time_projection(t)
+    return t.to(out_dtype), t_mod.to(out_dtype)
+
+
 class DiTBlock(nn.Module):
     def __init__(
         self,
@@ -313,8 +325,24 @@ class VideoDiT(nn.Module):
         token_t = torch.zeros(x.shape[1], device=x.device, dtype=x.dtype)
         if history_frames < frames:
             token_t[history_frames * tokens_per_frame:] = future_timestep
-        t = self.time_embedding(sinusoidal_embedding(256, token_t)).unsqueeze(0)
-        t_mod = self.time_projection(t).unflatten(2, (6, self.dim))
+        # Official mot_pre_video_dit runs this chain under fp32 autocast and
+        # feeds the embedding as a 3-D batch [1, T, freq_dim]
+        # (multi_dit_wrapper.py:896/:913-918/:923); matching the 3-D layout
+        # keeps the fp32 GEMM bitwise identical to the official run.
+        if torch.is_tensor(future_timestep):
+            t_value = future_timestep.reshape(-1)[0]
+        else:
+            t_value = float(future_timestep)
+        future_vals = torch.full(((frames - history_frames) * tokens_per_frame,), t_value,
+                                 device=x.device, dtype=x.dtype)
+        frame_t = torch.cat([
+            torch.zeros(history_frames * tokens_per_frame, device=x.device, dtype=x.dtype),
+            future_vals,
+        ])
+        t, t_mod = time_modulation_fp32(
+            self.time_embedding, self.time_projection,
+            sinusoidal_embedding(256, frame_t).unsqueeze(0), x.dtype)
+        t_mod = t_mod.unflatten(2, (6, self.dim))
         text = self.text_embedding(context)
         freqs = self.rope(frames, height, width, x.device)
         if masks is None:
@@ -357,8 +385,11 @@ class VideoDiT(nn.Module):
         x = self.patch_embedding(latents)
         frames, height, width = x.shape[2:]
         x = x.flatten(2).transpose(1, 2)
-        t = self.time_embedding(sinusoidal_embedding(256, torch.zeros(x.shape[1], device=x.device, dtype=x.dtype))).unsqueeze(0)
-        t_mod = self.time_projection(t).unflatten(2, (6, self.dim))
+        t, t_mod = time_modulation_fp32(
+            self.time_embedding, self.time_projection,
+            sinusoidal_embedding(256, torch.zeros(frames, device=x.device, dtype=x.dtype)).unsqueeze(0),
+            x.dtype)
+        t_mod = t_mod.unflatten(2, (6, self.dim))
         text = self.text_embedding(context)
         freqs = self.rope(frames, height, width, x.device)
         masks = build_video_masks(
@@ -394,12 +425,13 @@ class Head(nn.Module):
         return self.head(self.norm(x) * (1 + scale) + shift)
 
     def unpatchify(self, tokens: torch.Tensor, grid: tuple[int, int, int]) -> torch.Tensor:
-        # tokens: [B, f*h*w, c*pf*ph*pw] -> [B, c, f*pf, h*ph, w*pw]
+        # Official token layout is (pf, ph, pw, c) — aceworld_dit unpatchify:
+        # 'b (f h w) (x y z c) -> b c (f x) (h y) (w z)' (aceworld_dit_3_1_pre.py:1956).
         b = tokens.shape[0]
         f, h, w = grid
         pf, ph, pw = self.patch_size
         c = tokens.shape[-1] // (pf * ph * pw)
-        x = tokens.reshape(b, f, h, w, c, pf, ph, pw).permute(0, 4, 1, 5, 2, 6, 3, 7)
+        x = tokens.reshape(b, f, h, w, pf, ph, pw, c).permute(0, 7, 1, 4, 2, 5, 3, 6)
         return x.reshape(b, c, f * pf, h * ph, w * pw)
 
 
@@ -452,7 +484,13 @@ class ActionDiT(nn.Module):
         x = torch.cat((latent_tokens, real_tokens), dim=1)
         latent_length = latent.shape[1]
         freqs = self.rope(x.shape[1], x.device)
-        t = self.time_projection(self.time_embedding(sinusoidal_embedding(256, timestep))).unflatten(-1, (6, self.dim))
+        # Official mot_pre_action_dit runs this chain under fp32 autocast
+        # (:1027); the global timestep keeps the same [1, ...] shape on both
+        # sides, so the fp32 GEMM is bitwise identical.
+        t, t_mod = time_modulation_fp32(
+            self.time_embedding, self.time_projection,
+            sinusoidal_embedding(256, timestep), x.dtype)
+        t_mod = t_mod.unflatten(-1, (6, self.dim))
         if proprio is not None:
             if proprio.ndim == 2:
                 proprio = proprio.unsqueeze(1)

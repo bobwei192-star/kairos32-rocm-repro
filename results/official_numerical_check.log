@@ -1,0 +1,60 @@
+/home/aaa/alpamayo2-edge-rocm-repro/venv-rocm10/lib/python3.13/site-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+/home/aaa/alpamayo2-edge-rocm-repro/venv-rocm10/lib/python3.13/site-packages/torch/jit/_script.py:1491: FutureWarning: `torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+Failed to load /home/aaa/alpamayo2-edge-rocm-repro/venv-rocm10/lib/python3.13/site-packages/torchao/_C_cutlass_90a.abi3.so: Could not load this library: /home/aaa/alpamayo2-edge-rocm-repro/venv-rocm10/lib/python3.13/site-packages/torchao/_C_cutlass_90a.abi3.so
+Failed to load /home/aaa/alpamayo2-edge-rocm-repro/venv-rocm10/lib/python3.13/site-packages/torchao/_C_mxfp8.cpython-310-x86_64-linux-gnu.so: Could not load this library: /home/aaa/alpamayo2-edge-rocm-repro/venv-rocm10/lib/python3.13/site-packages/torchao/_C_mxfp8.cpython-310-x86_64-linux-gnu.so
+W1212 03:53:16.030000 93942 torch/utils/_pytree.py:630] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+W1212 03:53:16.050000 93942 torch/utils/_pytree.py:630] <enum 'ScaleCalculationMode'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+using GatedDeltaNet from fla_local
+using GatedDeltaNet from fla_local
+ACEWorldDiT action_attend_video_mode: history
+ACEWorldDiT action_attend_all_video: False
+ACEWorldDiT restrict_history_query_to_history: True
+ACEWorldDiT video_attend_action: False
+DiTBlock use_seq_parallel: False context_group_size: 1
+ACEWorldDiT use_seq_parallel: False
+ACEWorldDiT use_tp_in_getaeddeltanet: False
+ACEWorldDiT use_tp_in_self_attn: False
+ACEWorldDiT attend_k0: False
+ACEWorldDiT attend_k0_with_module: False
+ACEWorldDiT gated_delta_chunk_size: 10240
+ACEWorldDiT attn_method: flex
+Total parameters of video_dit DiT: 4.053 B
+loading pretrained weights from /home/aaa/kairos32-rocm-repro/checkpoints/Kairos3.2-WAM-14B-Generalist/model.safetensors for video_dit
+missing keys: []
+unexpected keys: []
+ACEWorldDiT action_attend_video_mode: history
+ACEWorldDiT action_attend_all_video: False
+ACEWorldDiT restrict_history_query_to_history: True
+ACEWorldDiT video_attend_action: False
+DiTBlock use_seq_parallel: False context_group_size: 1
+ACEWorldDiT use_seq_parallel: False
+ACEWorldDiT use_tp_in_getaeddeltanet: False
+ACEWorldDiT use_tp_in_self_attn: False
+ACEWorldDiT attend_k0: False
+ACEWorldDiT attend_k0_with_module: False
+ACEWorldDiT gated_delta_chunk_size: 10240
+ACEWorldDiT attn_method: flex
+Total parameters of action_dit DiT: 1.351 B
+loading pretrained weights from /home/aaa/kairos32-rocm-repro/checkpoints/Kairos3.2-WAM-14B-Generalist/model.safetensors for action_dit
+[action_dit] validated action initialization: {'real_ffn_copies': 0, 'legacy_single_ffn': False, 'random_adapter_keys': [], 'resized_keys': []}
+Total parameters of Simple_Multi_DIT_Wrapper: 5.403 B
+[official] video=4.053B action=1.351B total=5.403B
+[official] checkpoint audit clean (missing=0 unexpected=0), elapsed 13.2s
+[official] moved to cuda bf16, free=49.8GiB
+loaded 1965 tensors; metadata={'format': 'pt'}
+[ours] parameters=5.403B (includes benchmark_* adapter variants absent from the official wrapper)
+[sched] video sigmas=[1.0, 0.902526, 0.776395, 0.606793, 0.366566]
+[test1] {"timestep": 1000.0, "metrics": {"shape": [1, 48, 2, 16, 28], "max_abs_diff": 0.0, "mean_abs_diff": 0.0, "ours_norm": 283.7445983886719, "official_norm": 283.7445983886719, "rel_l2": 0.0, "rel_max": 0.0, "finite": true}, "attention_kernel": "both sides: compiled flex_attention + official BlockMask", "seconds": 2.524782487000266}
+[test1-gdn-ordering-probe] {"description": "official-side layer_norm_gated_fwd (FusedRMSNormGated forward) temporarily re-bound to src/kairos_rocm's ordering rmsnorm(o*silu(g)) for the same Test-1 forward; official fallback restored after", "metrics": {"shape": [1, 48, 2, 16, 28], "max_abs_diff": 0.3125, "mean_abs_diff": 0.05551241710782051, "ours_norm": 283.7445983886719, "official_norm": 283.59405517578125, "rel_l2": 0.052018772810697556, "rel_max": 0.0011019271332770586, "finite": true}}
+[test2] {"future_latents": {"shape": [1, 48, 1, 16, 28], "max_abs_diff": 0.03515625, "mean_abs_diff": 0.007022586651146412, "ours_norm": 126.62252807617188, "official_norm": 126.62686920166016, "rel_l2": 0.010522781871259212, "rel_max": 0.0002776365727186203, "finite": true}, "real_action": {"shape": [1, 32, 256], "max_abs_diff": 23.375, "mean_abs_diff": 4.966333866119385, "ours_norm": 1086.4278564453125, "official_norm": 968.6852416992188, "rel_l2": 0.6300007104873657, "rel_max": 0.024130646139383316, "finite": true}, "official_seconds": 1.2154320599984203, "ours_seconds": 1.225569894999353, "latent_stream": {"ours_norm": 146.41851806640625, "note": "latent stream exists only in our implementation; the official non-co-denoise joint loop denoises the real (UAS-256) stream alone, so there is no official counterpart to compare against"}}
+[test2-video-crosscheck] {"description": "pure-video velocity on the loop's final latents at the last timestep; isolates the video stream from the action-path structural differences", "timestep": 366.0, "metrics": {"shape": [1, 48, 2, 16, 28], "max_abs_diff": 0.0, "mean_abs_diff": 0.0, "ours_norm": 250.6994171142578, "official_norm": 250.6994171142578, "rel_l2": 0.0, "rel_max": 0.0, "finite": true}}
+
+=== summary ===
+Test1 video velocity: rel_l2=0.000e+00 max_abs=0.000e+00
+Test1 GDN-order probe:  rel_l2=5.202e-02 max_abs=3.125e-01
+Test2 future latents: rel_l2=1.052e-02 max_abs=3.516e-02
+Test2 real action:    rel_l2=6.300e-01 max_abs=2.338e+01
+Test2 video crosscheck: rel_l2=0.000e+00
+total 25.6s -> /home/aaa/kairos32-rocm-repro/results/official_numerical_check.json

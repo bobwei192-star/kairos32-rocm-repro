@@ -29,8 +29,11 @@ def test_gated_delta_matches_sequential_reference():
         g = -module.A_log.exp() * torch.nn.functional.softplus(module.a_proj(x) + module.dt_bias)
         # Module applies the official FLA default readout scale 1/sqrt(K).
         o, _ = gated_delta_recurrence(q, k, v, g, beta, scale=module.head_k_dim**-0.5)
-        gate = torch.nn.functional.silu(module.g_proj(x).reshape(2, 5, 4, module.head_v_dim))
-        expected = module.o_proj(module.o_norm(o * gate).reshape(2, 5, module.value_dim))
+        gate = module.g_proj(x).reshape(2, 5, 4, module.head_v_dim)
+        # Official order: normalize o first (RMSNorm includes the weight),
+        # then multiply the silu gate (fla_local gated_deltanet.py:311).
+        expected = module.o_proj((module.o_norm(o) * torch.nn.functional.silu(gate))
+                                 .reshape(2, 5, module.value_dim))
     torch.testing.assert_close(module(x), expected, rtol=1e-5, atol=1e-6)
 
 

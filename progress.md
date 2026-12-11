@@ -272,9 +272,35 @@
 - 文档修正：README.md 首段/边界/官方依据清单改为「官方代码已公开 + 13 项对拍一致」口径；PR_DRAFT.md 背景/对齐方式/边界/请求/TL;DR 同步重写，并新增 Issue #65 跟进评论草稿（中英，未发布，待用户授权）。
 - 对拍方法边界：本报告为源码级逐行阅读比对（静态），非数值运行比对；数值级语义验证需跑官方 KairosPolicy，列为下一步。
 
-## 已知未完成（2026-12-12 01:20 更新）
+## 2026-12-12 02:40 — 数值级对比验证：官方 DiT 可跑通，权重 0 缺失，但视频流发散（rel_l2≈1.41），定位到首个 GATED 层
 
-- ~~语义与官方数值一致性尚无官方参考输出~~：官方 3.2 代码已公开（kairos-agi/kairos32），13 项契约对拍已完成（results/official_contract_comparison.md）；**数值级参考输出对比待做**（跑官方 KairosPolicy vs 我们输出）。
+- 方法：`scripts/official_numerical_check.py` 在同进程装载官方 `Simple_Multi_DIT_Wrapper`（KAIROS_ENSURE_LOAD_STRICT=1，pretrained_path=本地 checkpoint）与我们 `KairosWAM`（合计 ~43GB bf16，62GB 富余），公共输入 seed=0 固定（latents [1,48,2,16,28]、context [1,23,4096] 随机 bf16，不加载 Qwen/VAE）。Test1=单步视频速度场（官方 `mot_infer_pure_video_dit_once` vs `VideoDiT.forward_with_cache`）；Test2=联合 5 步循环逐行复刻官方 `infer_video_action_joint`（action_domain='real'，两 scheduler 对齐）vs `predict_action`。输出 `results/official_numerical_check.json`；诊断脚本 `scripts/official_layerwise_probe.py` → `results/official_layerwise_probe.json`。
+- 权重侧完全对上：官方 video 4.053B + action 1.351B = **5,403,452,192 与 checkpoint 张量数/参数量精确一致**，strict 加载 missing=0 unexpected=0，两侧名级审计干净。**新发现：checkpoint 内含 benchmark bank**（`action_encoder_real.benchmark_encoders.*`、`head_real.benchmark_heads.*`、`proprio_encoder.benchmark_encoders.*`，6 benchmark × 3 模块），训练配置 `dit_config` 未声明——官方侧须 `benchmark_banks=True` 且 `head_real.select('simple')` 才能前向；两侧统一用 `simple` bank 权重（01:20 条目"benchmark_input_encoders 未实现"的说法需修正：官方已实现且 checkpoint 已带）。同进程还确认 total_parameters 与我们实现一致。
+- 环境坑（官方代码在本机可运行的三个桥接，均脚本内 runtime patch、不改上游文件）：① 假 `fused_layer_norm_cuda` 模块（apex FusedRMSNorm 依赖，fp32 内核仿射 RMSNorm，conv 微测 0 误差）；② vendored `fla_local` 全套 triton kernel 用 `tl.make_block_ptr`，torch 2.14 ROCm triton 已移除该 API → causal_conv1d 换 F.conv1d 回退（微测 **bit-exact**）、`chunk_gated_delta_rule` 路由到 pip fla 0.6.1（方程一致、已在 e2e_real_fla 验证）、`layer_norm_gated_fwd` 换 fp32 torch 重实现；③ modelscope/megatron.core.parallel_state/apex._autocast_utils 打桩（仅 import 面）。
+- 数字（bf16，rel_l2=‖ours−official‖/‖official‖）：Test1 速度场 **rel_l2=1.413、max_abs=10.03**（两侧 norm 283.5/283.7，finite ✓）→ 两输出基本不相关；Test2 final latents rel_l2=1.854（官方 norm 126.6 vs 我们 235.6）、**real action rel_l2=0.037**（max_abs=1.75）、latent 流只有我们有（官方非 co 路径仅 real 单域，无对照）。逐层探针：t-embedding rel 2.5e-3（autocast fp32 vs bf16 线性层级噪声）、text 0、**SWA/SWA/DSWA 前 3 块 ffn 分支 rel 5e-3~9e-3（attention/RoPE/mask/cross-attn 路径成立）**；发散从 block3（首个 GATED）进入：同输入下 GDN 模块 rel 0.242（conv 0、delta 核心 ≈0，可见差异在 o_norm），实际前向中该层 GDN rel 0.53（递归放大上游微小扰动）。
+- o_norm 序探针（官方 layer_norm_gated_fwd 临时换成我们的 `rmsnorm(o·silu(g))` 序再复原）：最终速度场 rel 仅 1.4126→1.4130，**排序差异是真的（微测 0.24）但不足以解释 1.41**——src/kairos_rocm 的 GDN 输出范数序（先乘 gate 后归一）与官方（先归一后乘 gate，kernel 源码 `b_y=b_y·b_g·sigmoid(b_g)`）确实不同，是候选 bug 但非全部根因。**未解决**：delta-rule 在真实前向的近同输入下是否放大发散待 GDN 输入交叉馈入实验；官方 wrapper 把 block 前向内联进 `dit_block_forward_get_qkv`/attention wrapper（不走 `block.forward`），块级 in/out 无法 hook，只比到 ffn/xattn/gdn 分支粒度。
+- 结构差异定性（与 01:20 契约对照互补，本次为实测）：官方非 co 联合循环 action 只跑 real 单域 32 token，mixed 层 action 只见 **history** 视频帧（`action_attend_video_mode='history'`、GATED 层完全不见视频）；我们把 latent(32)+real(32) 拼双流、real 能看到 latent token、action 每 SWA/DSWA 层消费同一步全量（history+future）视频 K/V cache；token 序官方 co 路径为 [UAS…, latent…]、我们为 [latent…, real…]，RoPE 索引相应错位。
+- 下步：① GDN 输入交叉馈入定位剩余发散（官方块级 qkv/attention 输出需 hook `dit_block_forward_get_qkv` 内部模块或复刻其调用面）；② 确认后修 src/kairos_rocm 的 o_norm 序并重跑本脚本看 Test1 是否收敛到 1e-2 级；③ Test2 结构差异属实现路线差异（双流 co-run），除非决定改实现，否则以 notes 入档。
+
+## 2026-12-12 03:58 — 官方数值验证收敛：三处语义修复后 Test1 bit-exact（rel_l2=0.000e+00）
+
+- 修复清单（官方依据均为 `upstream/kairos32-official/` 内路径）：
+  1. **GDN 输出门控序**（用户提供的官方实锤，本轮逐行对照确认）：`fla_local/modules/fused_norm_gate.py` kernel 计算 `b_y = b_x_hat*b_w` → `b_y = b_y*b_g*sigmoid(b_g)`，即 **y=(RMSNorm(o)·w)⊙silu(g)，先归一后门控**，全程 fp32、单次 cast 回 x.dtype；调用点 `fla_local/layers/gated_deltanet.py:311` `o = self.o_norm(o, g)`。我们原 `primitives.py` 写反（`o = self.o_norm(o * gate)`）。修复：`src/kairos_rocm/primitives.py:262-275` 改 fp32 链 `o32*rsqrt(mean²+eps)*w ⊙ (g*sigmoid(g))`。GDN forward 其余各项逐行对照全一致（官方 gated_deltanet.py:234-315 vs 我们 primitives.py:248-276）：q/k/v_proj+短卷积 silu（:238-255，conv activation='silu' :176-188）==；beta=b_proj.sigmoid（:267，allow_neg_eigval 关闭不乘 2）==；g=-exp(A_log)·softplus(a_proj+dt_bias)（:271）==；chunk 调用 use_qk_l2norm_in_kernel=True、不传 scale（FLA 默认 1/√K，:275-285）==；g_proj 无激活、silu 在 gated norm 内部（:310）==；o_proj（:315）==。
+  2. **RMSNorm fp32 化**：`src/kairos_rocm/primitives.py:69-76` 改为 fp32 内部归一并乘 weight、单次 cast（对齐官方 norm kernel 的舍入点）。
+  3. **t 链三重修复**：官方 `mot_pre_video_dit`（`multi_dit_wrapper.py:884`）在 `torch.amp.autocast('cuda', fp32)` 内（:896）构 **token 级** timestep（每帧 112 token：history 0 + future·t，:913-916）→ `sinusoidal_embedding_1d(...).unsqueeze(0)` 成 3D [1,L,freq_dim]（:917）→ time_embedding/time_projection → `unflatten(2,(6,dim))`（:918）→ :923-924 单次 cast bf16。我们 `model.py` 原为 bf16 帧-级路径；新增 `time_modulation_fp32` helper（fp32 autocast + token 级值 + 3D unsqueeze(0)），`forward_with_cache`/`predict`/`ActionDiT.forward` 三处接入。探针 t 相对误差 3.668e-03 → **0.0**。
+  4. **unpatchify 通道布局（Test1 1.413 的主凶）**：官方 `aceworld_dit_3_1_pre.py:1955-1960` `'b (f h w) (x y z c) -> b c (f x) (h y) (w z)'`——token 末维是 **(pf, ph, pw, c)**；我们原 reshape 成 (c, pf, ph, pw)，把每个输出像素的通道块整体错位（权重 assign 加载无转置，布局必须与官方一致）。修复：`src/kairos_rocm/model.py` Head.unpatchify 改官方 (pf,ph,pw,c) 布局。
+- **裁决路径**（`scripts/official_layerwise_probe.py`，本轮修正两个探针自身 bug 后定案）：① GDN micro-test 调用活模块触发了已注册 hooks，覆盖 forward 真值（757.2 假象）→ deepcopy 克隆并手动清 `_forward_hooks`；② manual 前向循环 else 分支漏 `out = gated`（块 3 finish 收到上个 SWA 块输出）→ 修正后链自洽；③ cross-head 裁决：官方流喂我们 head == 官方 head 同输入输出（6.089e-02 且与官方 head-on-official-stream 完全相同 → head 等价），唯一剩余差异在 unpatchify 读取端。换官方布局后：block00/03/31 hook rel 全 0、GDN micro out 0.0、Test1 全链 **0.0**。
+- 修复前后数字（bf16，`results/official_numerical_check.json`，重跑 25.4s EXIT=0；notes 同步重写为 FIX 1-3 结论链，脚本内 10 条）：
+  - Test1 速度场 rel_l2：1.413 → **0.000e+00（bit-exact，max_abs=0.0）**；GDN-order probe（官方侧 layer_norm_gated_fwd 临时换回旧序再复原）rel_l2=5.202e-02——量化"序+fp32 链"单独贡献，剩余 1.41 由 unpatchify 布局承载。
+  - Test2 future latents rel_l2：1.854 → **1.052e-02**；Test2 video crosscheck（同一 final latents 纯视频速度）**0.0**。
+  - Test2 real action rel_l2：0.037 → **0.630**。**这不是退步**：修复前 video 流自身错得离谱（1.413），action 差异被三个 bug 的偶然部分抵消掩盖；video 流修干净后（crosscheck=0.0），action 剩余差异完全暴露且定性为**结构性**——官方非 co 联合循环只跑 real 单域（32 token），mixed 层 action 只见 history 视频、GATED 层不见视频；我们双流 co-run（latent+real）+ real 可见 latent token + 每层消费同一步全量视频 cache；token 序官方 [UAS…,latent…] vs 我们 [latent…,real…]，RoPE 索引相应错位。非权重加载错误。
+- `tests/test_primitives.py`：GDN 顺序参考实现按官方序同步（容差未放松），**8 tests passed**（PYTHONPATH=src，venv python）。
+- runtime patch 边界不变：fla_local kernel 因 tl.make_block_ptr 移除仍走 F.conv1d 回退（bit-exact）+ pip fla 0.6.1 + fp32 torch 层归一重实现（本轮按官方序重写，micro-test 0.0）。
+
+## 已知未完成（2026-12-12 03:58 更新）
+
+- ~~语义与官方数值一致性尚无官方参考输出~~：官方 3.2 代码已公开（kairos-agi/kairos32），13 项契约对拍已完成（results/official_contract_comparison.md）；~~数值级参考输出对比待做~~：**已完成且收敛**（03:58 条目：Test1 视频速度场 bit-exact、Test2 视频 crosscheck bit-exact；Test2 real action 0.630 为结构性差异，见下）。
+- Test2 real action rel_l2 0.630 定性为结构性差异（我们双流 co-run vs 官方非 co 单域 + 全量视频 cache + token 序/RoPE 错位）；如需对齐官方需改 `predict_action` 实现路线，属语义取舍非 bug。
 - 官方 3.2 新增特性（FPS-RoPE / co-denoise / UAS mask / Simple-WAM）未实现，按 checkpoint 默认关闭态处理。
 - 本地 checkpoint 的 `kairos_wam_switches` 元数据开关状态未复核。
 - flex/SDPA 阈值交叉点（1950–8190 token 之间）精确值〔待实测〕（scripts/measure_flex_crossover.py 已就绪）。

@@ -70,7 +70,9 @@ class RMSNorm(nn.Module):
         dtype = x.dtype
         x_float = x.float()
         normalized = x_float * torch.rsqrt(x_float.square().mean(-1, keepdim=True) + self.eps)
-        return normalized.to(dtype) * self.weight
+        # Official FusedRMSNorm (apex fused_layer_norm / manual_rms_norm) keeps
+        # the whole x_hat * weight product in fp32 and casts to bf16 once.
+        return (normalized * self.weight.float()).to(dtype)
 
 
 class Attention(nn.Module):
@@ -257,6 +259,18 @@ class GatedDeltaNet(nn.Module):
             o, _ = gated_delta_recurrence(
                 l2_normalize(q), l2_normalize(k), v, g, beta, scale=self.head_k_dim**-0.5
             )
-        gate = F.silu(self.g_proj(x).reshape(*x.shape[:2], self.num_heads, self.head_v_dim))
-        o = self.o_norm(o * gate)
+        gate = self.g_proj(x).reshape(*x.shape[:2], self.num_heads, self.head_v_dim)
+        # Official order (fla_local gated_deltanet.py:311 + fused_norm_gate.py
+        # kernel): o = (RMSNorm(o) * weight) * silu(g) -- normalize first, then
+        # apply the gate; silu lives inside the official norm kernel.  The
+        # official layer_norm_gated_fwd keeps the whole chain in fp32 and casts
+        # to x.dtype once, so we do the same to stay bit-identical.
+        o32 = o.float()
+        o32 = o32 * torch.rsqrt(o32.square().mean(-1, keepdim=True) + self.o_norm.eps)
+        o32 = o32 * self.o_norm.weight.float()
+        # Same swish expression as the official layer_norm_gated_fwd fallback
+        # (numerical check script) so the two chains are bit-identical.
+        gate32 = gate.float()
+        o32 = o32 * (gate32 * torch.sigmoid(gate32))
+        o = o32.to(x.dtype)
         return self.o_proj(o.reshape(*x.shape[:2], self.value_dim))
