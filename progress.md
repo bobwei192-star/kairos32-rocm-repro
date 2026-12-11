@@ -257,9 +257,25 @@
 - 同命令重跑（页缓存 + inductor 缓存热）：加载全程 9.6s（vs 冷 26.6s）→ VAE 编码 → **predict 38.07s（GPU busy 均值 92%，时间线实测）** → 解码 3.27s。outputs finite ✓（latent_action_norm 2.502 / real_action_norm 34.786，与 #7 的 2.509/34.789 同种子一致）、峰值 23.39GB、零 GPU 内核事件。
 - **最终口径**：demo 规模全链路稳态 predict = 38.07s（5 步、8190 token），与纯 bench 的 39.17s 在噪声内一致（e2e 路径无额外开销）；冷启动首跑 203.8s 是一次性编译 + powersave 的运行环境伪影，两数字均入档。日志：logs_20261212/{kernel_warm.log, gtt_timeline_warm.csv}。
 
-## 已知未完成（2026-12-11 03:55 更新）
+## 2026-12-12 01:20 — 官方 3.2 代码契约对拍：13 项全一致（kairos-agi/kairos32 @ 76533f0）
 
-- 语义与官方数值一致性尚无官方参考输出（官方 3.2 推理仓库缺失，Issue #65 已提交）。
-- flex/SDPA 阈值交叉点（1950–8190 token 之间）精确值〔待实测〕。
-- PR 正文与仓库 README：数据已齐备，文档待交付（Task #8 收尾）。
-- causal_conv1d 编译版（FLA 短卷积的优化 kernel）未安装：ROCm 编译有风险，FLA 的 PyTorch 回退已足够，留作可选优化。
+- 官方仓库下载方式修正：git clone 连续失败（HTTP/2 代理问题 + Empty reply），改用 codeload tarball 直下（148MB 完整，校验 tar -tzf 全列表可读），解压至 `upstream/kairos32-official/`。首份 tarball 只有 15MB 且 gzip 截断（14 项即断），重下后正常。
+- 逐条对拍结果（完整版见 `results/official_contract_comparison.md`，含官方文件:行号）：
+  - scheduler：video `FlowMatchScheduler(shift=5, sigma_min=0.0, extra_one_step=True, exponential_shift=True, exponential_shift_mu=1.609)`（aceworld_video_3_1_pre_wam.py:534）；action `shift=5/sigma_min=0/extra_one_step/非 exponential`（:536-540）——与我们实现逐参数一致。
+  - dynamic shift 重算公式与常量（base 256/max 8192/0.5/0.9、`exp(mu)*sqrt(num_frames)`）一致；我们手算 2.31478 与公式复核互洽。
+  - 联合循环 / CFG（负向纯视频 pass、action 不引导、CFG 组合在 scheduler step 前）/ history 重钉：全部一致。
+  - GDN：`use_qk_l2norm_in_kernel=True`（fla_local/gated_deltanet.py:284）、默认 `scale=k.shape[-1]**-0.5`（chunk.py:310）——与 02:59 的 scale 修正一致。
+  - RoPE：现算 + float64 complex 语义一致；文本编码 97-token drop + hidden_states[-1] 一致；`WanVideoVAE38(z_dim=48, dim=160)` 在官方 wan_video_vae.py:1535 存在——VAE 选型被官方源码直接证实。
+  - Head：`ACEWorldDiT.forward` 里 `self.head(x, t)`（投影前 time embedding），mot_pre_video_dit 存 `t = time_embedding(...)`——与 02:30 的 Head 修正一致。
+  - unpatchify `'b (f h w) (x y z c) -> b c (f x) (h y) (w z)'` 一致；官方同用 flex_attention（multi_dit_wrapper.py:17）。
+- 3.2 新增未实现特性（checkpoint 元数据开关控制，默认关闭态）：FPS-RoPE（action 物理编码）、co-denoising（双 FFN + latent 域）、UAS-256 输入掩码、Simple-WAM、benchmark_input_encoders。已在对照报告边界节声明。
+- 文档修正：README.md 首段/边界/官方依据清单改为「官方代码已公开 + 13 项对拍一致」口径；PR_DRAFT.md 背景/对齐方式/边界/请求/TL;DR 同步重写，并新增 Issue #65 跟进评论草稿（中英，未发布，待用户授权）。
+- 对拍方法边界：本报告为源码级逐行阅读比对（静态），非数值运行比对；数值级语义验证需跑官方 KairosPolicy，列为下一步。
+
+## 已知未完成（2026-12-12 01:20 更新）
+
+- ~~语义与官方数值一致性尚无官方参考输出~~：官方 3.2 代码已公开（kairos-agi/kairos32），13 项契约对拍已完成（results/official_contract_comparison.md）；**数值级参考输出对比待做**（跑官方 KairosPolicy vs 我们输出）。
+- 官方 3.2 新增特性（FPS-RoPE / co-denoise / UAS mask / Simple-WAM）未实现，按 checkpoint 默认关闭态处理。
+- 本地 checkpoint 的 `kairos_wam_switches` 元数据开关状态未复核。
+- flex/SDPA 阈值交叉点（1950–8190 token 之间）精确值〔待实测〕（scripts/measure_flex_crossover.py 已就绪）。
+- causal_conv1d 编译版未安装：ROCm 编译有风险，FLA 的 PyTorch 回退已足够，留作可选优化。

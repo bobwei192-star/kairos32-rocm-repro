@@ -1,6 +1,8 @@
 # Kairos 3.2 ROCm 独立复现（gfx1151）
 
-这个仓库做一件事：在没有官方 3.2 推理代码的情况下（官方仓库缺失，见 [Issue #65](https://github.com/kairos-agi/kairos-sensenova/issues/65)），用独立 PyTorch/HIP 实现把官方权重 `Kairos3.2-WAM-14B-Generalist` 在 AMD Radeon 8060S（gfx1151）上跑通，并给出每个数字的来源和复现命令。你读完能知道：模型怎么跑起来的、每个性能数字在什么条件下测的、哪些结论有官方依据、哪些只是我们的实现选择。
+这个仓库做一件事：把官方权重 `Kairos3.2-WAM-14B-Generalist` 用独立 PyTorch/HIP 实现在 AMD Radeon 8060S（gfx1151）上跑通，并给出每个数字的来源和复现命令。你读完能知道：模型怎么跑起来的、每个性能数字在什么条件下测的、哪些结论有官方依据、哪些只是我们的实现选择。
+
+**2026-12-12 更新**：官方 3.2 完整推理/训练代码已公开（[kairos-agi/kairos32](https://github.com/kairos-agi/kairos32)）。模型卡写的 `kairos-model` 仓库 404 是链接笔误（[Issue #65](https://github.com/kairos-agi/kairos-sensenova/issues/65) 记录）。我们已把独立实现与官方 3.2 源码逐条对拍，**13 项推理契约全部一致或语义等价**（scheduler、GDN、RoPE、文本 97-token、VAE38 选型、Head、unpatchify、联合循环、CFG、history 重钉、flex 路线），详见 [results/official_contract_comparison.md](results/official_contract_comparison.md)。
 
 当前结果一句话：**bf16、5 步去噪下，9 帧小分辨率从 10.671s 优化到 3.015s（3.54×），官方 demo 规模（480×832、21 latent 帧、8190 token）单周期 39.17s，全程输出 finite，峰值显存 21.88GB / 62GB。**
 
@@ -61,7 +63,7 @@ PYTHONPATH=src venv-rocm10/bin/python scripts/ab_flex_vs_sdpa.py
 
 ## 边界与已知问题（读数字前必读）
 
-- **没有官方参考输出**：官方 3.2 推理仓库缺失，语义一致性只能做到「结构对拍 checkpoint + 契约逐条对官方 3.1 代码」。e2e 用的是合成渐变视频（本机无机器人数据集），画面纹理状不代表模型语义失效，但也不能证明语义正确。
+- **语义正确性未证明**：官方 3.2 代码已公开但官方参考输出仍缺，语义验证（用官方 `KairosPolicy` 跑同一 prompt 对比输出）是下一步。我们的实现已与官方 3.2 源码逐条契约对拍（见 `results/official_contract_comparison.md`，13 项全对上）。e2e 用的是合成渐变视频（本机无机器人数据集），画面纹理状不代表模型语义失效，但也不能证明语义正确。
 - 性能数字均未用 flash-attn/SageAttention；GDN state 走 float32、RoPE 走 float64 complex，这两处不随模型 dtype 缩。
 - flex/SDPA 阈值（4096）介于两个实测点之间，精确交叉点未测。
 - `causal_conv1d` 编译版未安装（ROCm 编译风险），FLA 的 PyTorch 回退足够。
@@ -78,7 +80,9 @@ PYTHONPATH=src venv-rocm10/bin/python scripts/ab_flex_vs_sdpa.py
 ## 官方依据清单
 
 - [Kairos 3.2 官方权重 ModelScope 页](https://modelscope.cn/models/ACERobotics/Kairos3.2-WAM-14B-Generalist)（SHA 与 HF 模型卡一致）
-- [Kairos 官方仓库 main 分支](https://github.com/kairos-agi/kairos-sensenova)（3.1 推理代码 + vendored FLA；3.2 推理代码缺失见 [Issue #65](https://github.com/kairos-agi/kairos-sensenova/issues/65)）
+- [Kairos 3.2 官方完整代码仓库 kairos-agi/kairos32](https://github.com/kairos-agi/kairos32)（3.2 推理/训练/复现全套源码；我们 13 项契约对拍的官方依据）
+- [Kairos 3.1 官方仓库（kairos-agi/kairos-sensenova，现 DAXIAORobotics/kairos）](https://github.com/kairos-agi/kairos-sensenova)（3.1 推理代码 + vendored FLA；模型卡 `kairos-model` 链接 404 见 [Issue #65](https://github.com/kairos-agi/kairos-sensenova/issues/65)）
+- [官方 docs/INFERENCE.md](https://github.com/kairos-agi/kairos32/blob/main/docs/INFERENCE.md)（默认 5 步 / sigma_shift 5.0 / CFG 关闭 / 448×256 / 30Hz——与我们独立推导一致）
 - [Qwen3.5-9B ModelScope 页](https://modelscope.cn/models/Qwen/Qwen3.5-9B)（四分片 SHA 清单）
 - [Wan2.2 TI2V-5B ModelScope 页](https://modelscope.cn/models/Wan-AI/Wan2.2-TI2V-5B)（VAE）
 - 本仓库 `results/*.json`：所有数字的原始测量文件；`progress.md`：全部过程的追加式记录（含失败与修正）。
