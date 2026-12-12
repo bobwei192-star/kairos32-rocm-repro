@@ -122,6 +122,7 @@ class KairosWAM:
         cfg_scale: float = 1.0,
         negative_context: torch.Tensor | None = None,
         negative_context_mask: torch.Tensor | None = None,
+        active_action_slots: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Official joint loop (infer_video_action_joint), real-only semantics.
 
@@ -140,6 +141,11 @@ class KairosWAM:
         History frames are re-pinned to first-frame latents after every video
         step, matching the official loop.
 
+        `active_action_slots` ([256] bool on device) applies the official UAS
+        input mask (_apply_uas_input_mask): inactive slots start at exactly 0
+        and are re-zeroed after every solver step, matching checkpoints
+        trained with uas_input_mask_cfg={'enabled': True}.
+
         CFG (cfg_scale != 1.0) mirrors the official non-merged branch: the
         negative pass is a pure-video forward on the SAME pre-step latents
         (mot_infer_pure_video_dit_once), the video velocity combines as
@@ -155,6 +161,9 @@ class KairosWAM:
             real_noise = torch.randn(real_action_noise.shape, device=self.device, dtype=self.dtype, generator=generator)
         else:
             real_noise = real_action_noise
+        if active_action_slots is not None:
+            slot_mask = (~active_action_slots.to(self.device)).reshape(1, 1, -1)
+            real_noise = real_noise.masked_fill(slot_mask, 0.0)
 
         history_frames = history_latents.shape[2]
         latents = torch.cat((history_latents, future_noise), dim=2)
@@ -200,4 +209,6 @@ class KairosWAM:
                 video_history_tokens,
             )
             real_a = action_scheduler.step(real_velocity, progress_id, real_a)
+            if active_action_slots is not None:
+                real_a = real_a.masked_fill(slot_mask, 0.0)
         return latents[:, :, history_frames:], real_a
