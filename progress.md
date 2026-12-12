@@ -310,13 +310,22 @@
 - 文档：README 对拍表加第三列（real-only 对齐后）+ 第 5 个 bug 记述；边界节「结构性差异」声明改为已对齐。
 - 任务 B 并行启动：Python 3.10.19（uv）装好；官方 `tools/closed_loop_benchmarks/simulators/setup.py --install` 后台安装中（env-root=tools/closed_loop_benchmarks/env，pinned LIBERO 8f1084e + MuJoCo 2.3.7 + robosuite 1.4.0；libero 是 installer 首个 venv，robotwin/cuRobo 无 CUDA 12.6 预期失败不影响）。
 
-## 已知未完成（2026-12-12 11:04 更新）
+## 2026-12-12 11:45 — 任务 B：LIBERO 闭环策略服务与 rollout 客户端落地（policy 侧 smoke test 通过）
+
+- **协议复刻**：通读官方 `evaluation/{server,client,run_libero,libero_uas_codec,conditioning,normalization,slots}.py` + `checkpoints/Generalist/inference_config.json`（libero_published leaf：canvas 512×256、horizon 36、co_latent_horizon 36、fps 20/3、target_wh [512,256]）+ `normalization/libero.json`（q01/q99 stats 在公开仓库内 ✓）。
+- **官方 Generalist 部署语义边界（如实声明）**：g32_model.validate 要求 SimpleWAM+mutual co-denoise+物理 FPS RoPE+UAS input mask 全开（训练配置语义，未实现，见已知未完成）；embodiment prompt 的 mapping 文件不在公开仓库（绝对路径 /KAIROS_vepfs-2/...）→ 官方 KairosPolicy 的 mmengine py config 亦不可得。故 policy 核心用我们的 real-only KairosWAM（官方 `infer_action` 非 SimpleWAM 语义：video 单次 t=0 前向 → K/V cache → action 5 步），外围协议全部官方（codec/stats/rollout）。
+- **新增脚本**：
+  - `scripts/libero_policy_server.py`（venv-rocm10 GPU）：官方 server.py 契约——物理 UAS-256 state 进、denormalized UAS chunk 出；官方 `normalize_q1_q99`/`denormalize_q1_q99` + libero.json stats、`Video_Resize_To_Target_WH`(keep_ratio, edge) 到 512×256、PROMPT_TEMPLATE（lerobot_posttrain_dataset.py:39 逐字引用，模块太重不便 import）；`predict_action` 新增 `active_action_slots`（官方 UAS input mask：初始噪声与每步 solver 后 inactive 置 0）。工程细节：kairos-main（VAE）与 kairos32-official（stats）同名包冲突 → 先 import VAE 再把 sys.modules['kairos'] 重指官方树 + stub 绕过 datasets/__init__（mmengine）；VAE 输入需 bf16；denormalize 的 mask 需广播到 (1,36,256)。
+  - `scripts/libero_closed_loop.py`（LIBERO venv）：官方 run_libero.py rollout 协议逐行复刻——固定 init states、10 步 warmup、[agentview|wrist] 上下拼接（[::-1,::-1] 官方翻转约定）、`validate_controller` 契约校验、chunk anchor（每步用最新观测 decode_action）。
+- **policy 侧 smoke test（合成 canvas，无需 LIBERO）**：/predict 1.6s；输出 [36,256] 有限、inactive slots 全 0、gripper slot ∈ [0.004, 0.64]（合法 openness）、active 范数 8.48。链路：PNG → resize → VAE bf16 encode 单帧 [48,1,16,32] → video 单帧 t=0 前向 → real-only action 5 步 → denormalize。
+- **simulator 环境**：官方 setup.py 首跑死于网络中断（IncompleteRead，urllib 无重试）；改 curl -C - 断点续传下载 LIBERO.tar.gz 到 env/cache（setup.py 按 sha256 跳过已有文件）后重跑 --install；Python 3.10.19（uv）已装。
+
+## 已知未完成（2026-12-12 11:45 更新）
 
 - ~~Test2 real action 0.630 结构性差异~~：**已对齐**（11:04 条目，real action rel_l2 7.2e-3）。
 
 - ~~语义与官方数值一致性尚无官方参考输出~~：官方 3.2 代码已公开（kairos-agi/kairos32），13 项契约对拍已完成（results/official_contract_comparison.md）；数值级参考输出对比**已完成且收敛**（Test1 bit-exact、Test2 real action 7.2e-3，见 11:04 条目）。
-- ~~Test2 real action 0.630 结构性差异~~：已通过 real-only 对齐解决（11:04 条目）。
-- 官方 3.2 新增特性（FPS-RoPE / co-denoise / UAS mask / Simple-WAM）未实现，按 checkpoint 默认关闭态处理。
+- 官方 3.2 部署特性（FPS-RoPE / mutual co-denoise / Simple-WAM）未实现（UAS input mask 已于 11:45 实现，predict_action 的 active_action_slots）；按 checkpoint 默认关闭态处理。
 - 本地 checkpoint 的 `kairos_wam_switches` 元数据开关状态未复核。
 - flex/SDPA 阈值交叉点（1950–8190 token 之间）精确值〔待实测〕（scripts/measure_flex_crossover.py 已就绪）。
 - causal_conv1d 编译版未安装：ROCm 编译有风险，FLA 的 PyTorch 回退已足够，留作可选优化。
