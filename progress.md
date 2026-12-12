@@ -320,7 +320,15 @@
 - **policy 侧 smoke test（合成 canvas，无需 LIBERO）**：/predict 1.6s；输出 [36,256] 有限、inactive slots 全 0、gripper slot ∈ [0.004, 0.64]（合法 openness）、active 范数 8.48。链路：PNG → resize → VAE bf16 encode 单帧 [48,1,16,32] → video 单帧 t=0 前向 → real-only action 5 步 → denormalize。
 - **simulator 环境**：官方 setup.py 首跑死于网络中断（IncompleteRead，urllib 无重试）；改 curl -C - 断点续传下载 LIBERO.tar.gz 到 env/cache（setup.py 按 sha256 跳过已有文件）后重跑 --install；Python 3.10.19（uv）已装。
 
-## 已知未完成（2026-12-12 11:45 更新）
+## 2026-12-12 15:40 — 任务 B：网络攻坚与安装路线改造（LIBERO venv 依赖全就绪）
+
+- **本机网络画像（实测）**：github 全家桶（codeload/api/raw）单连接 ~20KB/s 且 >2MB 传输 1-2 分钟即被掐（curl exit 18/56/92、HTTP/2 stream CANCEL）；api.github.com blob raw 不支持 Range（200 全量）；公共 ghproxy（ghfast/gh-proxy/ghproxy.link/moeyy）不可达或对 codeload 不生效；raw.githubusercontent 与 jsdelivr CDN 直连被墙。**快通道只有两个：tuna PyPI（~1MB/s 稳定）、modelscope CDN（~430KB/s）**——LIBERO 原版代码仓在两者上均无镜像。
+- **决策：LIBERO 源码走 api.github.com git/blobs 逐文件并行抓取**（scripts/libero_fetch_files.py）：短请求绕过长传输截断；6 并发（12 并发触发 GitHub 并发限流反复被掐）、每线程 keep-alive 复用、分块读 + 单 attempt 600s 预算、git blob sha 逐文件校验、断点续传（git-sha 比对跳过已有）、最终按 sources.lock.json 518 文件 sha256 全量校验后组装 staging。tree（1116 blobs / 423MB raw）已通过 gh api 拿到；小文件阶段已验证（3 分钟 136 个）；大文件（最大 12.8MB）单连接需 ~10 分钟，总体预计 1-3 小时后台跑。
+- **LIBERO venv 依赖全就绪（tuna 镜像，连 wheel force-reinstall 都省了）**：python 3.10.19（uv）+ lock 全套 80 包（torch 2.6.0、mujoco 2.3.7、robosuite 1.4.0、numpy 1.26.4 等）+ robosuite-1.4.0 wheel 缓存（tuna 同 hash 路径，sha 校验过，setup.py 备用）。**EGL headless 渲染 smoke test 通过**（256×256 非空场景，llvmpipe 软渲染）——闭环渲染管线可用。
+- **一键安装脚本** scripts/libero_install_only.sh：extract → 518 文件校验 → pip install -e → robosuite wheel force-reinstall → 版本/import 断言，FETCH-OK 后一键完成。
+- tar.gz 直连循环已停（6 次尝试均 13-16MB 处被掐，与 blob fetcher 争带宽）。policy server 8008 待命。
+
+## 已知未完成（2026-12-12 15:40 更新）
 
 - ~~Test2 real action 0.630 结构性差异~~：**已对齐**（11:04 条目，real action rel_l2 7.2e-3）。
 

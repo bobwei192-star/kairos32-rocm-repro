@@ -1,16 +1,16 @@
-"""Fetch the pinned LIBERO tree file-by-file via api.github.com git/blobs
-(raw accept header, N-way parallel), then assemble the staging tree and
-verify it against sources.lock.json.
-
-Rationale: codeload tar.gz transfers get cut after ~15 min on this network
-(no Range support, single connection ~20KB/s).  Short per-file requests in
-parallel bypass that (~105-200KB/s aggregate measured).
+"""Fetch the pinned LIBERO tree file-by-file over api.github.com git/blobs,
+v2: raw Python HTTPS with per-thread keep-alive connections (no per-request
+TLS handshake, no subprocess spawn), 12 workers, largest files first.
+Verifies git blob sha per file and the official sources.lock.json at the end.
 """
-import base64
 import concurrent.futures
+import hashlib
+import http.client
 import json
+import queue
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -20,80 +20,130 @@ ENVROOT = Path("/home/aaa/kairos32-rocm-repro/tools/closed_loop_benchmarks/env")
 STAGING = ENVROOT / "sources" / "LIBERO.staging"
 LOCK = Path("/home/aaa/kairos32-rocm-repro/upstream/kairos32-official/tools/closed_loop_benchmarks/simulators/sources.lock.json")
 WORKERS = 6
+ATTEMPT_BUDGET = 600  # seconds per attempt: a 12MB file at ~20KB/s needs ~10 min
+CHUNK = 65536
+TOKEN = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True).stdout.strip()
+HEADERS = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github.raw",
+           "User-Agent": "libero-fetcher"}
 
-token = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True).stdout.strip()
-t = json.loads(TREE_JSON.read_text())
-blobs = [e for e in t["tree"] if e["type"] == "blob"]
-sha_by_path = {e["path"]: e["sha"] for e in blobs}
-print(f"{len(blobs)} blobs, {sum(e['size'] for e in blobs)/1e6:.0f} MB raw", flush=True)
 
-STAGING.mkdir(parents=True, exist_ok=True)
-# resume support: skip files already fetched with the right blob sha
-def have(path, sha):
+def git_blob_sha(data: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def have(path: str, sha: str) -> bool:
     p = STAGING / path
     if not p.is_file():
         return False
-    import hashlib
-    data = p.read_bytes()
-    git_sha = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
-    return git_sha == sha
+    return git_blob_sha(p.read_bytes()) == sha
 
-todo = [e for e in blobs if not have(e["path"], e["sha"])]
-print(f"{len(blobs)-len(todo)} already present, {len(todo)} to fetch", flush=True)
 
-failed, done = [], 0
-t0 = time.time()
+def worker(jobq: "queue.Queue[dict]", stats: dict, lock: threading.Lock):
+    conn = None
+    while True:
+        try:
+            e = jobq.get_nowait()
+        except queue.Empty:
+            return
+        path, sha, size = e["path"], e["sha"], e["size"]
+        target = STAGING / path
+        ok = False
+        for attempt in range(8):
+            try:
+                if conn is None:
+                    conn = http.client.HTTPSConnection("api.github.com", timeout=45)
+                conn.request("GET", f"/repos/Lifelong-Robot-Learning/LIBERO/git/blobs/{sha}",
+                             headers=HEADERS)
+                resp = conn.getresponse()
+                if resp.status in (403, 429):  # rate limited: back off and reconnect
+                    resp.read()
+                    conn.close(); conn = None
+                    time.sleep(min(45, 8 * (attempt + 1)))
+                    continue
+                if resp.status != 200:
+                    resp.read()
+                    conn.close(); conn = None
+                    time.sleep(5 * (attempt + 1))
+                    continue
+                deadline = time.time() + ATTEMPT_BUDGET
+                parts = []
+                while True:
+                    chunk = resp.read(CHUNK)
+                    if not chunk:
+                        break
+                    parts.append(chunk)
+                    if time.time() > deadline:  # stalled transfer: retry fresh
+                        parts = None
+                        break
+                if parts is None:
+                    conn.close(); conn = None
+                    continue
+                data = b"".join(parts)
+                if data and git_blob_sha(data) == sha:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(data)
+                    ok = True
+                    break
+            except Exception:
+                try:
+                    if conn: conn.close()
+                except Exception: pass
+                conn = None
+                time.sleep(4 * (attempt + 1))
+        with lock:
+            stats["done"] += 1
+            stats["bytes"] += size
+            if not ok:
+                stats["failed"].append(path)
+            n = stats["done"]
+            if n % 50 == 0 or n == stats["total"]:
+                el = max(time.time() - stats["t0"], 1)
+                print(f"[{n}/{stats['total']}] failed={len(stats['failed'])} "
+                      f"{stats['bytes']/el/1024:.0f}KB/s elapsed={el:.0f}s", flush=True)
+        jobq.task_done()
 
-def fetch(e):
-    target = STAGING / e["path"]
-    target.parent.mkdir(parents=True, exist_ok=True)
-    for attempt in range(4):
-        r = subprocess.run([
-            "gh", "api",
-            f"repos/Lifelong-Robot-Learning/LIBERO/git/blobs/{e['sha']}",
-            "-H", "Accept: application/vnd.github.raw",
-        ], capture_output=True, timeout=300)
-        if r.returncode == 0 and r.stdout:
-            target.write_bytes(r.stdout)
-            if have(e["path"], e["sha"]):
-                return e, True
-        time.sleep(3 * (attempt + 1))
-    return e, False
 
-(STAGING.parent / ".fetch_progress").write_text("start")
-with concurrent.futures.ThreadPoolExecutor(WORKERS) as ex:
-    for i, (e, ok) in enumerate(ex.map(fetch, todo)):
-        done += 1
-        if not ok:
-            failed.append(e["path"])
-        if (i + 1) % 50 == 0 or i + 1 == len(todo):
-            rate = sum(x["size"] for x in todo[:i+1]) / max(time.time() - t0, 1) / 1024
-            print(f"[{i+1}/{len(todo)}] failed={len(failed)} rate={rate:.0f}KB/s "
-                  f"elapsed={time.time()-t0:.0f}s", flush=True)
+def main() -> None:
+    t = json.loads(TREE_JSON.read_text())
+    blobs = [e for e in t["tree"] if e["type"] == "blob"]
+    blobs.sort(key=lambda e: -e["size"])  # largest first: parallelize long transfers
+    STAGING.mkdir(parents=True, exist_ok=True)
+    todo = [e for e in blobs if not have(e["path"], e["sha"])]
+    print(f"{len(blobs)} blobs {sum(e['size'] for e in blobs)/1e6:.0f}MB raw; "
+          f"{len(blobs)-len(todo)} present, {len(todo)} to fetch", flush=True)
+    if not todo:
+        print("FETCH-OK (nothing to do)")
+        return
 
-print(f"done in {time.time()-t0:.0f}s, failed {len(failed)}")
-if failed:
-    Path("/tmp/libero_failed.json").write_text(json.dumps(failed))
-    print("failed paths written to /tmp/libero_failed.json")
-    sys.exit(2)
+    jobq: "queue.Queue[dict]" = queue.Queue()
+    for e in todo:
+        jobq.put(e)
+    stats = {"done": 0, "bytes": 0, "failed": [], "total": len(todo), "t0": time.time()}
+    lock = threading.Lock()
+    threads = [threading.Thread(target=worker, args=(jobq, stats, lock), daemon=True)
+               for _ in range(WORKERS)]
+    for th in threads: th.start()
+    for th in threads: th.join()
+    el = time.time() - stats["t0"]
+    print(f"done in {el:.0f}s, failed {len(stats['failed'])}", flush=True)
+    if stats["failed"]:
+        Path("/tmp/libero_failed.json").write_text(json.dumps(stats["failed"]))
+        print("failed paths -> /tmp/libero_failed.json")
+        sys.exit(2)
 
-# final verification against the official lock (518 files)
-import hashlib
-lock = json.loads(LOCK.read_text())
-files = lock["sources"]["LIBERO"]["files"]
-bad = []
-for name, expected in files.items():
-    p = STAGING / name
-    if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != expected:
-        bad.append(name)
-print(f"lock verify: {len(files)} files, {len(bad)} bad")
-if bad:
-    print(bad[:10])
-    sys.exit(3)
-target = ENVROOT / "sources" / "LIBERO"
-if target.exists():
-    print("target exists, keeping staging (manual mv needed)")
-else:
-    STAGING.rename(target)
+    files = json.loads(LOCK.read_text())["sources"]["LIBERO"]["files"]
+    bad = [n for n, expected in files.items()
+           if not (STAGING / n).is_file()
+           or hashlib.sha256((STAGING / n).read_bytes()).hexdigest() != expected]
+    print(f"lock verify: {len(files)} files, {len(bad)} bad")
+    if bad:
+        print(bad[:10]); sys.exit(3)
+    target = ENVROOT / "sources" / "LIBERO"
+    if not target.exists():
+        STAGING.rename(target)
     print(f"assembled {target}")
-print("FETCH-OK")
+    print("FETCH-OK")
+
+
+if __name__ == "__main__":
+    main()
