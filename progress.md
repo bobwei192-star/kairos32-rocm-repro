@@ -25,6 +25,9 @@
 - 备注：t0-t4 的 jsonl 里 policy_core_boundary 文本仍是批测启动前的旧声明（"embodiment prompt prefix omitted"），实际 server 侧已按官方逐请求构建 prompt（server 日志可证）；闭环脚本声明文本已修正，后续 run 起生效。
 - README 已更新：契约表加部署循环/物理 FPS RoPE 两行、数值表加 Test 3 列、新增 LIBERO 闭环批测章节（0/5→5/5 对比表）、边界声明更新。
 - 下一步：推送 + 上游 PR#66（kairos-sensenova 复现 PR）回帖同步闭环结果。
+- **已推送**：commits 89a583c（旧语义 0/5 批测与环境工具）+ c4d99c6（部署语义实现 + 5/5 批测）→ bobwei192-star/kairos32-rocm-repro main。
+- **上游 PR#66 回帖**（kairos-sensenova 已改名 DAXIAORobotics/kairos）：https://github.com/DAXIAORobotics/kairos/pull/66#issuecomment-7658684984 —— 部署语义逐条（含 file:line）、Test 3 对拍数字、0/5→5/5 对比表与仓库链接。
+- 修正 PR#66 是 DAXIAORobotics/kairos 上的复现报告 PR（kairos-agi/kairos-sensenova 301 重定向到该库）。
 
 ## 2026-12-13 02:50 — 上游 lock 修复 PR 已发 + 全库完整性终验
 
