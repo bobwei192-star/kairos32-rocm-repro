@@ -19,8 +19,8 @@ TREE_JSON = Path("/tmp/libero_tree.json")
 ENVROOT = Path("/home/aaa/kairos32-rocm-repro/tools/closed_loop_benchmarks/env")
 STAGING = ENVROOT / "sources" / "LIBERO.staging"
 LOCK = Path("/home/aaa/kairos32-rocm-repro/upstream/kairos32-official/tools/closed_loop_benchmarks/simulators/sources.lock.json")
-WORKERS = 6
-ATTEMPT_BUDGET = 600  # seconds per attempt: a 12MB file at ~20KB/s needs ~10 min
+WORKERS = 4
+ATTEMPT_BUDGET = 1800  # seconds per attempt: slow connections need ~15+ min for 12MB
 CHUNK = 65536
 TOKEN = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True).stdout.strip()
 HEADERS = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github.raw",
@@ -48,7 +48,7 @@ def worker(jobq: "queue.Queue[dict]", stats: dict, lock: threading.Lock):
         path, sha, size = e["path"], e["sha"], e["size"]
         target = STAGING / path
         ok = False
-        for attempt in range(8):
+        for attempt in range(12):
             try:
                 if conn is None:
                     conn = http.client.HTTPSConnection("api.github.com", timeout=45)
@@ -79,7 +79,7 @@ def worker(jobq: "queue.Queue[dict]", stats: dict, lock: threading.Lock):
                     conn.close(); conn = None
                     continue
                 data = b"".join(parts)
-                if data and git_blob_sha(data) == sha:
+                if git_blob_sha(data) == sha:  # empty files valid: blob 0\0
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(data)
                     ok = True
