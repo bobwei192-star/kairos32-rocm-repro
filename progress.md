@@ -2,6 +2,54 @@
 
 追加式记录。每条包含时间、事实、证据/命令。未完成项不写“已完成”。
 
+## 2026-12-13 04:05 — 任务 C：部署语义对拍 Test 3 通过 + server 冒烟 + 批测启动
+
+- **对拍 Test 3（官方 infer_action 逐行复刻 vs predict_action_deploy）通过**：real action rel_l2=1.28e-2 / max_abs=0.102（norm 45），co-latent rel_l2=1.66e-2；残差来源=视频 prefill 注意力后端差异（我们 dense SDPA vs 官方 flex BlockMask，448<4096 不走 flex）经 5 步 co-denoise 耦合传播，与 Test 2 的 7.2e-3 同类同量级。部署循环 0.57s vs 官方复刻 1.45s（2.5×，单视频 prefill 收益）。results/official_numerical_check.json。
+- **发现并修复批测级 bug**：旧 server 把启动时 --prompt 固定编码、忽略每请求 prompt——5 个不同任务共用一个指令文本（0/5 成功率的嫌疑因素之一）。新 server 按官方 conditioning 链（kairos.inference.embodiment_prompt + task_prompt，映射全在公开 embodiment_mapping.py，config 里 REDACTED mapping_file 在 released 包中是死配置）每请求构建 prompt：`The video shows Panda robot operating with a single-arm configuration. The robot is observed in a composite view where the left region shows the front third-person camera and the right region shows the wrist camera. <task instruction>`，已离线逐字验证。Qwen3.5-9B 转为常驻（每请求编码，DiT 加载后仍剩 30.9GiB）。
+- server 冒烟 PREDICT-SMOKE-OK（4.2s 首请求含预热；[36,256] 有限、活跃槽 [14..22,32]）。
+- 批测启动：libero_spatial t0-t4、episode 0、seed 0、220 步上限、execute 24（与旧批测完全同协议），输出 results/libero_deploy_t{0-4}.jsonl + 双视角视频。
+
+## 2026-12-13 03:37 — 任务 C：官方部署语义（SimpleWAM + 物理 FPS RoPE + mutual co-denoise）实现完成
+
+- **官方部署路径确认**（读 upstream 源码）：闭环 eval 走 `wam_infer_mode='action'` → `WanVideoPipelineACE.infer_action`，**不是** infer_video_action_joint：① 单次视频 prefill（latents=[清洁 history | 高斯 future]，per-token timestep [0|video schedule max]，K/V 缓存一次供全部动作步）；② 5 步动作去噪在 [UAS-256 | latent-32] 联合序列上 mutual co-denoise；③ action 查询看全部 video token（`action_attend_video_mode='all_history_causal'`，mutual 下即 [video|action] 全可见全注意力）；GATED video 层无缓存 → action-only FA；④ UAS 输入 mask 每步后重置非活跃槽为 0；⑤ 噪声合同：每张量独立 CPU fp32 generator（video+action 用 seed、co 用 seed+1）。
+- **物理 FPS RoPE 语义**：video 位置 = arange(f)*base_fps/fps（fps=VAE 输入帧率；LIBERO bucket visual_512_256_20_20_37: video 20fps / stride 3 → fps=20/3，base 16，latent_T=4=1 hist+3 future）；UAS 段位置 = (arange(H)+1)*base_fps/4/action_fps（action_fps=20）；latent 段 = (arange(36)+1)*base_fps/4/co_latent_fps（co_latent_fps=20）；角度基 = video 时间轴 cache 第 1 行的 angle（同频网格）。`build_action_physical_rope` 与官方逐位一致（fps∈{20, 20/3, 30} max_abs_diff=0.0）；`freqs_cis_at_positions` 整数位置路径与 precompute 逐位一致。
+- **实现**：primitives.py（freqs_cis_at_positions/build_action_physical_rope/apply_rope 支持批量 freqs）；model.py（VideoDiT.rope+forward_with_cache/prefill 加 fps 参数；DiTBlock.finish 加 CoDenoiseDomain 分段路由 co_real_len；ActionDiT.forward_deploy=官方 mot_infer_pure_action_dit_once_with_video_cache 镜像）；pipeline.py（KairosWAM.predict_action_deploy=官方 infer_action 镜像，保留旧 predict_action=Task A joint 路径）。
+- **server 切换**：libero_policy_server.py → predict_action_deploy（LIBERO 合同参数），health/predict 返回 video_fps/vae_frames/co_latent_* 与新 policy_core 声明；libero_closed_loop.py boundary 声明更新（旧声明已过时）。
+- **对拍 harness**：official_numerical_check.py 新增 Test 3（官方 infer_action 逐行复刻 vs predict_action_deploy，448 video tokens + 32+32 动作/latent 序列，LIBERO 式 UAS mask，seed=SEED+3000）。Test 1/2 重跑通过（velocity rel_l2=0.0；joint 5步 action rel_l2=7.2e-3 与既往一致）。Test 3 修复 mask_kwargs 重复传参后重跑中。
+
+## 2026-12-13 04:28 — 任务 C 完成：LIBERO 闭环 5 任务 0/5 → 5/5（官方部署语义）
+
+- **批测全成功**（results/libero_deploy_t{0-4}.jsonl + 双视角 1024×592 逐帧标注录像 libero_deploy_t{0-4}_ep0.mp4）：libero_spatial t0-t4、episode 0、seed 0、220 步上限、execute 24/horizon 36，与旧批测（0/5）完全同协议。步数：t0=74、t1=115、t2=93、t3=103、t4=147；policy 调用 4/5/4/5/7。
+- 语义增量 = 旧 real-only 联合循环 → 官方部署语义：① SimpleWAM 单视频 prefill + 5 步 mutual co-denoise；② 物理 FPS RoPE（video 20/3 fps、action/latent 20 fps、base 16、offset 1）；③ 每请求官方 conditioning prompt（修复旧 server 固定 --prompt 的批测级 bug——5 个任务共用一条指令）；④ 官方噪声合同（独立 CPU generator，co=seed+1）。
+- 对拍 Test 3：real action rel_l2=1.28e-2 / co-latent 1.66e-2（官方 infer_action 逐行复刻对照），部署循环 0.57s vs 官方复刻 1.45s。
+- 备注：t0-t4 的 jsonl 里 policy_core_boundary 文本仍是批测启动前的旧声明（"embodiment prompt prefix omitted"），实际 server 侧已按官方逐请求构建 prompt（server 日志可证）；闭环脚本声明文本已修正，后续 run 起生效。
+- README 已更新：契约表加部署循环/物理 FPS RoPE 两行、数值表加 Test 3 列、新增 LIBERO 闭环批测章节（0/5→5/5 对比表）、边界声明更新。
+- 下一步：推送 + 上游 PR#66（kairos-sensenova 复现 PR）回帖同步闭环结果。
+
+## 2026-12-13 02:50 — 上游 lock 修复 PR 已发 + 全库完整性终验
+
+- **LIBERO 源码 1116/1116 全部 git-blob-sha 校验通过**（两 worker 并行重抓 28 个损坏文件收尾；比官方 tar.gz sha256 校验更严，逐文件校验）。
+- **上游 PR #5**（kairos-agi/kairos32）：lock 补 6 个 .msh 的 SHA-256（518→524），分支 patch-libero-lock，内容经 contents API 直传 fork（fork main=76533f0 与上游一致）；PR 正文声明 524 项已在全新安装上以 libero_spatial task 0 reset+warm-up 验证。refs #4（Issue #4 同日已发）。
+
+## 2026-12-13 02:22 — 任务 B 完成：首个本机 LIBERO 闭环 episode 跑通
+
+- **首跑结果**（results/libero_first_closed_loop.jsonl）：libero_spatial task 0（黑碗拾取放置），220 步 / 10 次 policy 调用 / 15.1s（~1.5s/调用含仿真），success=false（policy 语义未对齐官方部署版，预期内，见 policy_core_boundary 字段）。
+- **录像**：results/libero_first_closed_loop_ep0.mp4（221 帧 / 20fps / 256×256，agentview 主相机）。闭环脚本已内置录像（cv2 mp4v，每 episode 一个文件）。
+- **全链路验证**：MuJoCo EGL 渲染 → [agentview|wrist] 256×256+256 拼接 PNG → UAS-256 物理状态编码（14:23+32 槽）→ kairos_rocm real-only policy（GPU）→ 官方 codec 锚定解码（OSC scale [.05,.5]）→ robosuite OSC_POSE 执行 → env.check_success 判定。
+- **最后一里修复**：官方 run_libero.py 的 torch 2.6 safe_globals 白名单（np 初始状态数组）同步进 smoke/闭环脚本；torch.load weights_only 默认变更否则即炸。
+- 损坏文件修复进度：worker B 14/14 OK（含 task 0 关键纹理 akita_black_bowl/texture.png 12.8MB）；worker A 进行中。全库 git-blob-sha 校验脚本（corrupt 清单生成）可复用。
+- 上游反馈：kairos-agi/kairos32 issue #4（sources.lock.json 缺 6 个 .msh，附复现与缺失清单）；待 6 个 sha256 汇总后补 PR。
+- 后续可选：多 episode/任务批跑、成功率先跑通后再评估语义对齐增量、把录像与结果同步 README/PR#66。
+
+## 2026-12-13 00:22 — 任务 B 突破：LIBERO 安装完成 + policy 管线端到端打通 + 官方 lock 缺陷确认
+
+- **LIBERO 源码收集完成并组装**：1116 blobs 中 1110 已收；**lock 必需 518/518 全部 sha256 校验通过**，staging 已 rename 为 `env/sources/LIBERO`（241MB）。`libero import OK, mujoco 2.3.7, robosuite 1.4.0`（LIBERO-INSTALL-OK）。
+- **网络战术结论（补充）**：git clone --depth 1 HTTP/2 与 HTTP/1.1 均被代理掐（curl 92/56）；codeload tar.gz 同样；无任何端点支持 Range。最终收敛靠 **curl `--retry 80/120 --retry-all-errors` 无限重试**（每次 attempt 期望 ~7MB，平均文件 1-2 attempt 收敛）。fetcher 两处修复：0 字节文件 sha 校验死循环（`if data and` → `if`）；curl 直写目标路径。
+- **官方 `sources.lock.json` 缺陷（上游反馈素材）**：LIBERO 清单 518 文件**不含 6 个渲染必需 `.msh` 视觉资产**（kitchen_background_stove/living_room/tomato_sauce/akita_black_bowl/basket/desk_caddy 的 `*_vis.msh`，共 ~30MB）。按官方 setup.py 装完 → lock 校验全绿 → 首个 env reset 即 `ValueError: resource not found ... akita_black_bowl_vis.msh`。已向上游提 issue/PR；本机用 scripts/libero_fetch_msh.py 补抓（2/6 已到）。
+- **policy 管线端到端打通（PREDICT-SMOKE-OK）**：server 实例（11:37 启动）健康；合成 canvas 单请求 2.0s 返回 [36,256] 有限动作块，活跃槽位 [14..22,32] 正确、inactive 全 0、absmax 1.003。烟测用官方 codec 合法编码：zeros(256) + 14:17 pos + 17:23 旋转列（列主序）+ 32 gripper openness（初版把 0-13 槽当活跃，400 "masked values must be zero"）。
+- **闭环前置全部就绪**：policy server 8008 ✓ / LIBERO venv ✓ / EGL 渲染 ✓ / UAS codec 读取完毕（anchor 相对目标、OSC scale [.05,.5]、gripper 1-2*openness）。待最后 3 个 .msh（~14.5MB）即跑 libero_spatial task 0 首个闭环 episode。
+- 脚本新增：scripts/libero_fetch_msh.py（6 资产直抓）、scripts/predict_smoke.py、scripts/libero_env_smoke.py。
+
 ## 2026-12-10 23:41 — 权重切换到 ModelScope，16 连接重试
 
 - ModelScope API 确认三个官方仓库存在且 SHA 一致：

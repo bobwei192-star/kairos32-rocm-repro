@@ -96,7 +96,7 @@
     "video_attend_action": false,
     "restrict_history_query_to_history": true,
     "all_atten_history": false,
-    "load_seconds": 13.25507362800272,
+    "load_seconds": 13.991914832004113,
     "checkpoint_audit": {
       "video_dit": {
         "checkpoint_tensors": 903,
@@ -115,7 +115,7 @@
   },
   "ours": {
     "total_parameters": 5403452192,
-    "load_seconds": 2.8943338629978825
+    "load_seconds": 3.545574014002341
   },
   "inputs": {
     "latents": [
@@ -190,7 +190,7 @@
       "finite": true
     },
     "attention_kernel": "both sides: compiled flex_attention + official BlockMask",
-    "seconds": 2.5998408629966434
+    "seconds": 2.73685857799137
   },
   "test1_gdn_ordering_probe": {
     "description": "official-side layer_norm_gated_fwd (FusedRMSNormGated forward) temporarily re-bound to src/kairos_rocm's ordering rmsnorm(o*silu(g)) for the same Test-1 forward; official fallback restored after",
@@ -242,8 +242,8 @@
       "rel_max": 0.0005161635344848037,
       "finite": true
     },
-    "official_seconds": 1.2225138590001734,
-    "ours_seconds": 1.1433222810010193
+    "official_seconds": 1.2385800830088556,
+    "ours_seconds": 1.189572411996778
   },
   "test2_video_stream_crosscheck": {
     "description": "pure-video velocity on the loop's final latents at the last timestep; isolates the video stream from the action-path structural differences",
@@ -265,7 +265,52 @@
       "finite": true
     }
   },
-  "elapsed_seconds": 25.664391262995196,
+  "test3_deployment_simple_wam": {
+    "contract": {
+      "latent_frames": 4,
+      "history_frames": 1,
+      "tokens_per_frame": 112,
+      "horizon": 32,
+      "co_latent_horizon": 32,
+      "fps": 6.666666666666667,
+      "action_fps": 20.0,
+      "co_latent_fps": 20.0,
+      "base_fps": 16.0,
+      "start_frame_offset": 1.0,
+      "seed": 3000
+    },
+    "real_action": {
+      "shape": [
+        1,
+        32,
+        256
+      ],
+      "max_abs_diff": 0.1015625,
+      "mean_abs_diff": 0.0009829998016357422,
+      "ours_norm": 44.968257904052734,
+      "official_norm": 45.02788543701172,
+      "rel_l2": 0.012814110144972801,
+      "rel_max": 0.0022555466275662184,
+      "finite": true
+    },
+    "co_latent": {
+      "shape": [
+        1,
+        32,
+        32
+      ],
+      "max_abs_diff": 0.15625,
+      "mean_abs_diff": 0.03239727020263672,
+      "ours_norm": 79.71314239501953,
+      "official_norm": 79.70136260986328,
+      "rel_l2": 0.016567513346672058,
+      "rel_max": 0.0019604433327913284,
+      "finite": true
+    },
+    "official_seconds": 1.4481026559951715,
+    "ours_seconds": 0.5655717780027771
+  },
+  "elapsed_seconds": 29.435162092995597,
   "notes": [
     "Official side: Simple_Multi_DIT_Wrapper with KAIROS_ENSURE_LOAD_STRICT=1; strict load_state_dict passed (missing=unexpected=0), confirmed by the name-level audit in official.checkpoint_audit.",
     "Checkpoint discovery: the released Generalist checkpoint contains per-benchmark banks (action_encoder_real.benchmark_encoders.*, head_real.benchmark_heads.*, proprio_encoder.benchmark_encoders.*) that the training-config dit_config does not declare. Official ACEWorldDiT needs benchmark_banks=True and an explicit head_real.select(bench) before decode_action will run; our ActionDiT mirrors the same layout and takes benchmark='simple' through predict_action, so both sides use identical bank weights in Test 2.",
@@ -276,6 +321,7 @@
     "Outcome after FIX 1-3: Test 1 velocity field rel_l2 = 0.0 (bit-exact, max_abs = 0.0) with identical weights and identical official BlockMask objects; probe hooks on blocks 0/3/31 and a same-input GDN micro-test all read 0.0. test1_gdn_ordering_probe re-binds the official layer_norm_gated_fwd to our pre-fix ordering for one identical forward and then restores it: rel_l2 = 5.2e-2, quantifying what the ordering/fp32 chain alone contributes -- the residual 1.41 before FIX 3 was carried by the unpatchify layout permutation.",
     "The fake fused_layer_norm_cuda module implements affine RMSNorm with fp32 internals (identical equation to apex manual_rms_norm; rounding point differs by one op, far below bf16 resolution). Test 1 feeds OUR attention the official BlockMask objects (SWA/DSWA built by build_mot_attention_mask_info_dict_wrapper), so mask construction is not an error source; the remaining Test 2 differences are structural (see below), not kernel-level.",
     "Test 2 semantics (real-only alignment): predict_action now mirrors the official non-co-denoise joint path exactly -- the action DiT denoises the real (UAS-256) stream alone (no latent co-run), and per layer it reproduces the official mask rules with video_attend_action=False and action_attend_video_mode='history': at SWA/DSWA layers action queries consume the same step's video K/V restricted to HISTORY tokens (the official mixed branch's case 3), and at GATED video layers the official split branch gives action-only full attention.  The video-then-cache two-phase split is exact because video never attends action (video_attend_action=False), so the official mixed attention decomposes into identical per-stream computations.",
-    "Video-stream crosscheck: pure-video velocity on the loop's final latents at the last timestep (rel_l2 0.0 across rounds) quantifies the shared video path; the action stream shares the same video K/V."
+    "Video-stream crosscheck: pure-video velocity on the loop's final latents at the last timestep (rel_l2 0.0 across rounds) quantifies the shared video path; the action stream shares the same video K/V.",
+    "Test 3 semantics (deployment): official WanVideoPipelineACE.infer_action (wam_infer_mode='action') replicated line by line -- SimpleWAM one-step video prefill (latents = [clean history | Gaussian future], per-token timestep [0 | video schedule max], post-RoPE K/V cached once), then 5 action steps on the joint [UAS-256 | latent-32] sequence (mutual co-denoise, one shared action timestep, physical FPS RoPE per segment clock: UAS at action_fps offset 1, latent at co_latent_fps offset 1). Action queries read EVERY video token (all_history_causal) plus the full action sequence, so the cached-path attention is plain full attention over [video | action] K/V; GATED video layers carry no cache and run action-only attention. UAS input mask re-zeros inactive slots at input and after every solver step. Noise contract: fresh CPU fp32 generators (video + action from seed, co-latent from seed+1) -- both sides produce identical noise bit-for-bit."
   ]
 }

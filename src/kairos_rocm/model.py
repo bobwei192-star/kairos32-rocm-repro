@@ -10,6 +10,8 @@ from .primitives import (
     Attention,
     GatedDeltaNet,
     apply_rope,
+    build_action_physical_rope,
+    freqs_cis_at_positions,
     modulate,
     precompute_freqs,
     precompute_freqs_3d,
@@ -195,6 +197,7 @@ class DiTBlock(nn.Module):
         context: torch.Tensor,
         context_mask: Optional[torch.Tensor],
         flow: str = "video",
+        co_real_len: Optional[int] = None,
     ) -> torch.Tensor:
         if not self.use_linear_attn:
             attention_out = self.self_attn.o(attention_out)
@@ -204,8 +207,16 @@ class DiTBlock(nn.Module):
         v = self.cross_attn.v(context)
         x = x + self.cross_attn.o(Attention.attend(q, k, v, self.cross_attn.num_heads, context_mask))
         normalized = modulate(self.ffn_norm(x), shift_mlp, scale_mlp)
-        ffn = self.ffn_real if flow == "real" else self.ffn_latent if flow == "latent" else self.ffn
-        return x + gate_mlp * ffn(normalized)
+        if self.dual_ffn and co_real_len is not None:
+            # Official CoDenoiseDomain routing (aceworld_dit_3_1_pre.ffn_forward:
+            # 1382-1390): UAS tokens -> ffn_real, latent tokens -> ffn_latent.
+            ffn_out = torch.cat(
+                (self.ffn_real(normalized[:, :co_real_len]),
+                 self.ffn_latent(normalized[:, co_real_len:])), dim=1)
+        else:
+            ffn = self.ffn_real if flow == "real" else self.ffn_latent if flow == "latent" else self.ffn
+            ffn_out = ffn(normalized)
+        return x + gate_mlp * ffn_out
 
 
 class BenchmarkLinear(nn.Linear):
@@ -282,13 +293,24 @@ class VideoDiT(nn.Module):
         )
         self.head = Head(dim, out_dim, patch_size, eps)
 
-    def rope(self, frames: int, height: int, width: int, device: torch.device) -> torch.Tensor:
-        f, h, w = (frequency[:maximum] for frequency, maximum in zip(
-            precompute_freqs_3d(self.dim // self.num_heads), (frames, height, width)
-        ))
+    def rope(self, frames: int, height: int, width: int, device: torch.device,
+             fps: Optional[float] = None, base_fps: float = 16.0) -> torch.Tensor:
+        """Official mot_pre_video_dit temporal RoPE (multi_dit_wrapper.py:935-971).
+
+        fps=None (or fps == base_fps) keeps the cached integer positions
+        [0..f-1].  A real fps scales positions by base_fps/fps (Qwen3VL /
+        Cosmos3-style physical-clock modulation), reproducing the official
+        freqs_cis_at_positions path bit-for-bit at integer positions."""
+        f_cache, h_cache, w_cache = precompute_freqs_3d(self.dim // self.num_heads)
+        if fps is None or float(fps) == float(base_fps):
+            f = f_cache[:frames]
+        else:
+            f_half = f_cache.shape[-1]
+            positions = torch.arange(frames, dtype=torch.float64) * (float(base_fps) / float(fps))
+            f = freqs_cis_at_positions(2 * f_half, positions).to(f_cache.dtype)
         f = f.view(frames, 1, 1, -1).expand(frames, height, width, -1)
-        h = h.view(1, height, 1, -1).expand(frames, height, width, -1)
-        w = w.view(1, 1, width, -1).expand(frames, height, width, -1)
+        h = h_cache[:height].view(1, height, 1, -1).expand(frames, height, width, -1)
+        w = w_cache[:width].view(1, 1, width, -1).expand(frames, height, width, -1)
         return torch.cat((f, h, w), -1).reshape(frames * height * width, 1, -1).to(device)
 
     def build_masks(self, frames: int, tokens_per_frame: int, history_frames: int) -> dict:
@@ -307,6 +329,8 @@ class VideoDiT(nn.Module):
         context_mask: Optional[torch.Tensor] = None,
         future_timestep: float = 1000.0,
         masks: Optional[dict] = None,
+        fps: Optional[float] = None,
+        base_fps: float = 16.0,
     ) -> tuple[list[dict], torch.Tensor]:
         """One joint forward: per-token timestep, returns K/V cache + velocity.
 
@@ -344,7 +368,7 @@ class VideoDiT(nn.Module):
             sinusoidal_embedding(256, frame_t).unsqueeze(0), x.dtype)
         t_mod = t_mod.unflatten(2, (6, self.dim))
         text = self.text_embedding(context)
-        freqs = self.rope(frames, height, width, x.device)
+        freqs = self.rope(frames, height, width, x.device, fps, base_fps)
         if masks is None:
             masks = build_video_masks(
                 frames, tokens_per_frame, history_frames,
@@ -371,10 +395,13 @@ class VideoDiT(nn.Module):
         context: torch.Tensor,
         context_mask: Optional[torch.Tensor] = None,
         future_timestep: float = 1000.0,
+        fps: Optional[float] = None,
+        base_fps: float = 16.0,
     ) -> list[dict]:
         """One clean-history/noisy-future prefill; retain every layer's K/V."""
         return self.forward_with_cache(
-            latents, history_frames, context, context_mask, future_timestep
+            latents, history_frames, context, context_mask, future_timestep,
+            fps=fps, base_fps=base_fps,
         )[0]
 
     def predict(
@@ -464,6 +491,97 @@ class ActionDiT(nn.Module):
         # them as buffers; keeping that contract avoids dtype-cast corruption.
         freqs = precompute_freqs(self.attn_hidden_dim // self.num_heads)
         return freqs[:length].view(length, 1, -1).to(device)
+
+    def physical_freqs(self, seq_len: int, fps: float, device: torch.device,
+                       base_fps: float = 16.0, temporal_compression_factor: float = 4.0,
+                       start_frame_offset: float = 1.0) -> torch.Tensor:
+        """Official build_action_physical_rope on the video DiT's time basis."""
+        video_freqs = precompute_freqs_3d(self.attn_hidden_dim // self.num_heads)
+        rope = build_action_physical_rope(
+            float(fps), seq_len, video_freqs, self.attn_hidden_dim // self.num_heads,
+            device, base_fps=base_fps, temporal_compression_factor=temporal_compression_factor,
+            start_frame_offset=start_frame_offset,
+        )
+        return rope.squeeze(0)  # B=1: [seq, 1, head_dim/2]
+
+    def _append_proprio(self, context, context_mask, proprio, benchmark, device):
+        if proprio is None:
+            return context, context_mask
+        if proprio.ndim == 2:
+            proprio = proprio.unsqueeze(1)
+        proprio_encoder = self.proprio_encoder.benchmark(benchmark)
+        proprio_tokens = proprio_encoder(proprio)
+        context = torch.cat((context, proprio_tokens), dim=1)
+        if context_mask is not None:
+            context_mask = torch.cat((context_mask, torch.ones(
+                proprio_tokens.shape[0], 1, 1, proprio_tokens.shape[1], dtype=torch.bool, device=device
+            )), dim=3)
+        return context, context_mask
+
+    def forward_deploy(
+        self, real: torch.Tensor, co_latent: Optional[torch.Tensor],
+        timestep: torch.Tensor, context: torch.Tensor,
+        context_mask: Optional[torch.Tensor], proprio: torch.Tensor,
+        video_cache: list[dict], benchmark: Optional[str] = None, *,
+        action_fps: float, co_latent_fps: Optional[float] = None,
+        base_fps: float = 16.0, temporal_compression_factor: float = 4.0,
+        start_frame_offset: float = 1.0, co_latent_start_frame_offset: float = 1.0,
+    ) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
+        """Official deployment action update (mot_infer_pure_action_dit_once_
+        with_video_cache, SimpleWAM): the joint [UAS | latent] action sequence
+        denoises in one pass with physical FPS RoPE per segment clock, attends
+        the cached video K/V with action_attend_video_mode='all_history_causal'
+        (action queries read EVERY video token) and, under mutual co-denoise,
+        full UAS<->latent visibility -- i.e. plain full attention over
+        [video | action] K/V.  GATED video layers contribute no cache, so the
+        official split branch runs action-only full attention there.
+
+        Returns (pred_real [B,Hr,256], pred_co [B,Hl,32] or None), mirroring
+        the official decode_action co-denoise tuple.
+        """
+        if len(video_cache) != len(self.blocks):
+            raise ValueError(f"Expected {len(self.blocks)} cache slots, got {len(video_cache)}")
+        context_mask = normalize_context_mask(context_mask)
+        real_x = self.action_encoder_real.benchmark(benchmark)(real)
+        co_x = None if co_latent is None else self.action_encoder_latent(co_latent)
+        t, t_mod = time_modulation_fp32(
+            self.time_embedding, self.time_projection,
+            sinusoidal_embedding(256, timestep), real_x.dtype)
+        t_mod = t_mod.unflatten(-1, (6, self.dim))
+        context, context_mask = self._append_proprio(
+            context, context_mask, proprio, benchmark, real_x.device)
+        text = self.text_embedding(context)
+
+        freqs = self.physical_freqs(
+            real_x.shape[1], action_fps, real_x.device, base_fps,
+            temporal_compression_factor, start_frame_offset)
+        if co_x is None:
+            x = real_x
+        else:
+            co_freqs = self.physical_freqs(
+                co_x.shape[1], co_latent_fps if co_latent_fps is not None else action_fps,
+                real_x.device, base_fps, temporal_compression_factor,
+                co_latent_start_frame_offset)
+            x = torch.cat((real_x, co_x), dim=1)
+            freqs = torch.cat((freqs, co_freqs), dim=0)
+
+        n_real = real_x.shape[1]
+        for block, cached in zip(self.blocks, video_cache):
+            residual, q, k, v, gate, shift, scale, gate_mlp, _ = block.project(x, freqs, t_mod)
+            if cached is None:
+                # GATED video layer: official split branch, action-only FA.
+                out = Attention.attend(q, k, v, self.num_heads)
+            else:
+                # all_history_causal + mutual co-denoise => every key visible.
+                k_all = torch.cat((cached["k"], k), dim=1)
+                v_all = torch.cat((cached["v"], v), dim=1)
+                out = Attention.attend(q, k_all, v_all, self.num_heads)
+            x = block.finish(residual, out, gate, shift, scale, gate_mlp, text,
+                             context_mask, "real", co_real_len=None if co_x is None else n_real)
+        head_real = self.head_real.benchmark(benchmark)
+        if co_x is None:
+            return head_real(x), None
+        return head_real(x[:, :n_real]), self.head_latent(x[:, n_real:])
 
     def forward(
         self, real: torch.Tensor, timestep: torch.Tensor,

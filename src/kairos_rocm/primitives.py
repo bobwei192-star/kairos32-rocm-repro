@@ -49,10 +49,64 @@ def precompute_freqs_3d(
     )
 
 
+def freqs_cis_at_positions(dim: int, positions: torch.Tensor, theta: float = 10000.0) -> torch.Tensor:
+    """Official aceworld_dit_3_1_pre.freqs_cis_at_positions: precompute_freqs
+    evaluated at arbitrary (possibly fractional) positions; integer positions
+    reproduce precompute_freqs(...)[:n] bit-for-bit.  Returns [..., n, dim/2]."""
+    positions = positions.double()
+    freqs = 1.0 / (
+        theta ** (torch.arange(0, dim, 2, dtype=torch.float64, device=positions.device)[: dim // 2] / dim)
+    )
+    angles = positions.unsqueeze(-1) * freqs
+    return torch.polar(torch.ones_like(angles), angles)
+
+
+def build_action_physical_rope(
+    action_fps: torch.Tensor,
+    seq_len: int,
+    video_freqs: tuple[torch.Tensor, torch.Tensor, torch.Tensor],
+    action_head_dim: int,
+    device: torch.device,
+    base_fps: float = 16.0,
+    temporal_compression_factor: float = 4.0,
+    start_frame_offset: float = 1.0,
+) -> torch.Tensor:
+    """Official action_physical_rope.build_action_physical_rope.
+
+    Action token j represents the transition to frame j+1 (offset 1).  Its
+    position sits on the video's physical latent-frame clock:
+    (j + offset) * base_fps / compression / action_fps.  Angles reuse the
+    video time-axis unit-time basis exactly (angle of cache row 1), so the
+    frequency grid/theta are shared with the video stream.  Returns
+    [B, seq, 1, head_dim/2] complex rotations in the video axis layout
+    (temporal dims first, spatial dims identity).
+    """
+    fps = torch.as_tensor(action_fps, dtype=torch.float64, device=device).reshape(-1)
+    offsets = torch.full((fps.shape[0],), float(start_frame_offset), dtype=torch.float64, device=device)
+    # Official operand order: scalar ratio first, then tensor division by fps.
+    step = float(base_fps) / float(temporal_compression_factor) / fps[:, None]
+    positions = (
+        torch.arange(seq_len, device=device, dtype=torch.float64)[None, :] + offsets[:, None]
+    ) * step
+
+    temporal_basis = torch.angle(video_freqs[0][1].to(device)).double()
+    angles = positions[..., None] * temporal_basis
+    temporal = torch.polar(torch.ones_like(angles), angles).to(video_freqs[0].dtype)
+    spatial = torch.ones(
+        fps.shape[0], seq_len, video_freqs[1].shape[-1] + video_freqs[2].shape[-1],
+        device=device, dtype=temporal.dtype,
+    )
+    return torch.cat((temporal, spatial), dim=-1).unsqueeze(2)
+
+
 def apply_rope(x: torch.Tensor, freqs: torch.Tensor, num_heads: int) -> torch.Tensor:
-    """Apply complex RoPE to [B,L,H*D]; freqs has shape [L,1,D/2]."""
+    """Apply complex RoPE to [B,L,H*D]; freqs is [L,1,D/2] or batched
+    [B,L,1,D/2] (official physical action RoPE layout)."""
     b, length, width = x.shape
-    if freqs.shape[0] != length:
+    if freqs.dim() == 4:
+        if freqs.shape[1] != length or freqs.shape[0] not in (1, b):
+            raise ValueError(f"RoPE length {freqs.shape[1]} != tokens {length}")
+    elif freqs.shape[0] != length:
         raise ValueError(f"RoPE length {freqs.shape[0]} != tokens {length}")
     x = x.reshape(b, length, num_heads, -1)
     real_imag = torch.view_as_complex(x.to(torch.float64).reshape(b, length, num_heads, -1, 2))

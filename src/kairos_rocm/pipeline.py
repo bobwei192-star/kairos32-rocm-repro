@@ -212,3 +212,119 @@ class KairosWAM:
             if active_action_slots is not None:
                 real_a = real_a.masked_fill(slot_mask, 0.0)
         return latents[:, :, history_frames:], real_a
+
+    @torch.inference_mode()
+    def predict_action_deploy(
+        self,
+        history_latents: torch.Tensor,
+        context: torch.Tensor,
+        context_mask: torch.Tensor | None,
+        proprio: torch.Tensor,
+        action_mask: torch.Tensor,
+        benchmark: str,
+        *,
+        fps: float,
+        action_fps: float,
+        co_latent_fps: float | None = None,
+        fps_rope_base_fps: float = 16.0,
+        action_start_frame_offset: float = 1.0,
+        latent_future_frames: int = 3,
+        action_horizon: int = 36,
+        co_latent_horizon: int = 36,
+        num_steps: int = 5,
+        seed: int | None = None,
+        temporal_compression_factor: float = 4.0,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Official deployment loop: WanVideoPipelineACE.infer_action with
+        SimpleWAM + mutual co-denoise (tools/closed_loop_benchmarks evaluation
+        path, wam_infer_mode='action').
+
+        Stage 1 -- ONE video DiT pass.  latents = [clean history | Gaussian
+        future]; per-token timestep [0 | timesteps.max()] ("history clean,
+        future kept at Gaussian noise and encoded once at the fully-noised
+        endpoint"); its post-RoPE K/V (all layers) is cached and serves every
+        action denoising step.  The video stream is never denoised.
+
+        Stage 2 -- num_steps action steps.  The joint [UAS-256 | latent-32]
+        sequence denoises together (mutual co-denoise, one shared action
+        timestep): physical FPS RoPE puts UAS tokens on the action clock
+        (offset 1: token j = transition to frame j+1) and latent tokens on
+        the co_latent clock (offset 1), both in video latent-frame base
+        units.  Action queries read every video token (all_history_causal)
+        plus the full action sequence; GATED video layers contribute no
+        cache so those layers run action-only attention.  After every solver
+        step the UAS input mask re-zeros inactive slots (trained contract).
+
+        Noise contract (official generate_noise / NoiseInitializer / use_co):
+        fresh CPU fp32 generators -- video noise and action noise both from
+        `seed`, co-latent noise from `seed + 1`.
+
+        Returns (real actions [B, action_horizon, 256], co latents
+        [B, co_latent_horizon, 32]).
+        """
+        if action_mask is None:
+            raise ValueError("uas_input_mask_cfg is enabled: action_mask is required")
+        history_frames = history_latents.shape[2]
+        latent_h, latent_w = history_latents.shape[3], history_latents.shape[4]
+        patch_h, patch_w = self.video.patch_size[-2], self.video.patch_size[-1]
+        tokens_per_frame = ((latent_h + patch_h - 1) // patch_h) * ((latent_w + patch_w - 1) // patch_w)
+        total_frames = history_frames + latent_future_frames
+
+        # Scheduler setup mirrors the pipeline __call__: exponential-shift
+        # video schedule (prefill timestep = its max), plain shift for actions.
+        video_scheduler = FlowMatchScheduler(
+            shift=5.0, sigma_min=0.0, extra_one_step=True,
+            exponential_shift=True, exponential_shift_mu=1.609,
+        )
+        video_scheduler.set_timesteps(
+            num_steps, denoising_strength=1.0,
+            dynamic_shift_len=tokens_per_frame, num_frames=total_frames,
+        )
+        action_scheduler = FlowMatchScheduler(shift=5.0, sigma_min=0.0, extra_one_step=True)
+        action_scheduler.set_timesteps(num_steps, denoising_strength=1.0)
+
+        # Noise (official: fresh CPU fp32 generators, rand_device='cpu').
+        def noise(shape: tuple[int, ...], gen_seed: int) -> torch.Tensor:
+            generator = torch.Generator("cpu").manual_seed(int(gen_seed))
+            return torch.randn(shape, generator=generator, dtype=torch.float32).to(
+                device=self.device, dtype=self.dtype)
+
+        latents = noise((1, history_latents.shape[1], total_frames, latent_h, latent_w),
+                        seed if seed is not None else 0)
+        latents[:, :, :history_frames] = history_latents
+        real_a = noise((1, action_horizon, 256), seed if seed is not None else 0)
+        co_a = None
+        if co_latent_horizon > 0:
+            co_a = noise((1, co_latent_horizon, 32),
+                         None if seed is None else int(seed) + 1)
+
+        # UAS input mask: inactive slots are exactly 0 at input and after
+        # every solver step (official _apply_uas_input_mask multiplies).
+        slot_mask = action_mask.to(device=self.device, dtype=self.dtype)
+        real_a = real_a * slot_mask
+
+        # Stage 1: single video prefill at the fully-noised endpoint.
+        prefill_timestep = video_scheduler.timesteps.max().reshape(1).to(
+            device=self.device, dtype=self.dtype)
+        cache = self.video.prefill(
+            latents, history_frames, context, context_mask,
+            future_timestep=prefill_timestep, fps=fps, base_fps=fps_rope_base_fps,
+        )
+
+        # Stage 2: joint action co-denoise against the cached video K/V.
+        for progress_id in range(num_steps):
+            timestep_action = action_scheduler.timesteps[progress_id].to(
+                device=self.device, dtype=self.dtype).unsqueeze(0)
+            pred_real, pred_co = self.action.forward_deploy(
+                real_a, co_a, timestep_action, context, context_mask, proprio,
+                cache, benchmark,
+                action_fps=action_fps, co_latent_fps=co_latent_fps,
+                base_fps=fps_rope_base_fps,
+                temporal_compression_factor=temporal_compression_factor,
+                start_frame_offset=action_start_frame_offset,
+            )
+            if co_a is not None:
+                co_a = action_scheduler.step(pred_co, progress_id, co_a)
+            real_a = action_scheduler.step(pred_real, progress_id, real_a)
+            real_a = real_a * slot_mask
+        return real_a, co_a

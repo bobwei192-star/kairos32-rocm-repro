@@ -45,7 +45,7 @@ def png_bytes(image) -> bytes:
     return buffer.getvalue()
 
 
-def execute_chunk(env, predictions, anchor, observation, step_limit):
+def execute_chunk(env, predictions, anchor, observation, step_limit, frames=None, wrist_frames=None):
     predictions = np.asarray(predictions)
     if predictions.ndim != 2 or predictions.shape[1] != 256 or not len(predictions):
         raise ValueError("Expected a nonempty LIBERO UAS action chunk [T,256]")
@@ -57,10 +57,49 @@ def execute_chunk(env, predictions, anchor, observation, step_limit):
         command = decode_action(prediction, anchor, current)
         observation, _, done, _ = env.step(command.tolist())
         used += 1
+        if frames is not None:
+            frames.append(np.ascontiguousarray(observation["agentview_image"][::-1, ::-1]))
+        if wrist_frames is not None:
+            wrist_frames.append(np.ascontiguousarray(observation["robot0_eye_in_hand_image"][::-1, ::-1]))
         success = bool(env.check_success())
         if success or done:
             break
     return observation, used, success, bool(done)
+
+
+def compose_frame(agentview, wrist, task_name, step, call, gripper, success, zoom=2):
+    """[agentview | wrist] side-by-side, zoomed, with status annotations."""
+    import cv2
+    a = cv2.resize(agentview, (agentview.shape[1] * zoom, agentview.shape[0] * zoom),
+                   interpolation=cv2.INTER_NEAREST)
+    w = cv2.resize(wrist, (wrist.shape[1] * zoom, wrist.shape[0] * zoom),
+                   interpolation=cv2.INTER_NEAREST)
+    canvas = np.concatenate([a, w], axis=1)
+    canvas = cv2.copyMakeBorder(canvas, 44, 36, 0, 0, cv2.BORDER_CONSTANT, value=(16, 16, 16))
+    title = task_name if len(task_name) <= 72 else task_name[:69] + "..."
+    cv2.putText(canvas, title, (10, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (255, 255, 255), 1, cv2.LINE_AA)
+    state_text = f"step {step:3d}  policy_call {call}  gripper {gripper:.2f}"
+    color = (96, 224, 96) if success else (224, 224, 224)
+    if success:
+        state_text += "   SUCCESS"
+    cv2.putText(canvas, state_text, (10, canvas.shape[0] - 12), cv2.FONT_HERSHEY_SIMPLEX,
+                0.7, color, 2, cv2.LINE_AA)
+    cv2.putText(canvas, "agentview", (10, 46), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (160, 200, 255), 1, cv2.LINE_AA)
+    cv2.putText(canvas, "wrist", (a.shape[1] + 10, 46), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (160, 200, 255), 1, cv2.LINE_AA)
+    return canvas
+
+
+def write_video(path, frames, wrist_frames, task_name, grippers, calls, success, zoom=2, fps=15):
+    import cv2
+    canvas0 = compose_frame(frames[0], wrist_frames[0], task_name, 0, 0, grippers[0], success, zoom)
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps,
+                             (canvas0.shape[1], canvas0.shape[0]))
+    for i, (f, wf) in enumerate(zip(frames, wrist_frames)):
+        writer.write(cv2.cvtColor(
+            compose_frame(f, wf, task_name, i, calls[i] if i < len(calls) else calls[-1],
+                          grippers[i] if i < len(grippers) else grippers[-1], success, zoom),
+            cv2.COLOR_RGB2BGR))
+    writer.release()
 
 
 def main():
@@ -91,7 +130,12 @@ def main():
 
     suite = benchmark.get_benchmark_dict()[args.suite]()
     task = suite.get_task(args.task)
-    initial = suite.get_task_init_states(args.task)
+    import torch
+    # Official initial-state files contain NumPy arrays; allowlist them under
+    # PyTorch 2.6's restricted loader (same as upstream run_libero.py).
+    with torch.serialization.safe_globals([np.core.multiarray._reconstruct, np.ndarray,
+            np.dtype, type(np.dtype("float64")), type(np.dtype("float32"))]):
+        initial = suite.get_task_init_states(args.task)
     if args.episode_offset + args.episodes > len(initial):
         raise ValueError("Requested episodes exceed available fixed initial states")
 
@@ -117,6 +161,12 @@ def main():
                     obs, _, _, _ = env.step([0, 0, 0, 0, 0, 0, -1])
                 started = time.monotonic()
                 steps, calls, success = 0, 0, False
+                def _gripper(o):
+                    return float(np.clip(np.abs(np.asarray(o["robot0_gripper_qpos"])).mean() / 0.04, 0, 1))
+                frames = [np.ascontiguousarray(obs["agentview_image"][::-1, ::-1])]
+                wrist_frames = [np.ascontiguousarray(obs["robot0_eye_in_hand_image"][::-1, ::-1])]
+                grippers = [_gripper(obs)]
+                call_ids = [0]
                 while steps < args.max_steps and not success:
                     anchor = state_from_observation(obs)
                     image = np.concatenate(
@@ -134,7 +184,10 @@ def main():
                     calls += 1
                     obs, used, success, done = execute_chunk(
                         env, uas["action_uas"], anchor, obs,
-                        min(args.execute_steps, args.max_steps - steps))
+                        min(args.execute_steps, args.max_steps - steps),
+                        frames=frames, wrist_frames=wrist_frames)
+                    grippers.extend([_gripper(obs)] * used)
+                    call_ids.extend([calls] * used)
                     steps += used
                     print(f"[episode {episode}] call {calls} executed {used} steps "
                           f"(total {steps}) success={success}", flush=True)
@@ -151,8 +204,13 @@ def main():
                               denoising_steps=args.denoising_steps,
                               policy_core=health.get("policy_core"),
                               policy_core_boundary="official Generalist deployment semantics "
-                                  "(SimpleWAM, mutual co-denoise, physical FPS RoPE, embodiment "
-                                  "prompt prefix) are NOT implemented; legacy action RoPE used")
+                                  "(SimpleWAM one-step video prefill, mutual co-denoise, physical "
+                                  "FPS RoPE, official embodiment-prompt conditioning per request) "
+                                  "implemented in kairos_rocm")
+                video_path = output.with_name(f"{output.stem}_ep{episode}.mp4")
+                write_video(video_path, frames, wrist_frames, task.name,
+                            grippers, call_ids, success)
+                result["video"] = str(video_path)
                 log.write(json.dumps(result) + "\n")
                 log.flush()
                 print(json.dumps(result), flush=True)

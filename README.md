@@ -4,7 +4,7 @@
 
 **2026-12-12 更新**：官方 3.2 完整推理/训练代码已公开（[kairos-agi/kairos32](https://github.com/kairos-agi/kairos32)）。模型卡写的 `kairos-model` 仓库 404 是链接笔误（[Issue #65](https://github.com/kairos-agi/kairos-sensenova/issues/65) 记录）。我们已把独立实现与官方 3.2 源码逐条对拍，**13 项推理契约全部一致或语义等价**（scheduler、GDN、RoPE、文本 97-token、VAE38 选型、Head、unpatchify、联合循环、CFG、history 重钉、flex 路线），详见 [results/official_contract_comparison.md](results/official_contract_comparison.md)。
 
-当前结果一句话：**bf16、5 步去噪下，9 帧小分辨率从 10.671s 优化到 3.015s（3.54×），官方 demo 规模（480×832、21 latent 帧、8190 token）单周期 39.17s，全程输出 finite，峰值显存 21.88GB / 62GB。**
+当前结果一句话：**bf16、5 步去噪下，9 帧小分辨率从 10.671s 优化到 3.015s（3.54×），官方 demo 规模（480×832、21 latent 帧、8190 token）单周期 39.17s；按官方部署语义（SimpleWAM + mutual co-denoise + 物理 FPS RoPE）跑通 LIBERO 闭环，libero_spatial 5 任务从旧语义 0/5 → 5/5 全成功**，全程输出 finite，峰值显存 21.88GB / 62GB。
 
 ## 环境与组件
 
@@ -39,6 +39,8 @@ PYTHONPATH=src venv-rocm10/bin/python scripts/ab_flex_vs_sdpa.py
 | 我们的实现 | 官方依据（文件:行为上游仓库内路径） |
 |---|---|
 | 联合逐步去噪循环：每步 1 次 VideoDiT 前向（history token t=0 / future token t=当步）+ 1 次 joint ActionDiT（消费当步 video K/V），每步后 history 重钉 | `kairos/pipelines/kairos_embodied_wam_pipeline.py:323-450`（`infer_video_action_joint`）、`kairos/modules/dits/mot.py:1188` |
+| 部署循环（`predict_action_deploy`）：单次视频 prefill（清洁 history t=0 + 纯噪声 future 于全噪端点，K/V 缓存一次）+ 5 步 [UAS-256 \| latent-32] mutual co-denoise + UAS 输入 mask 每步重置 + 噪声合同（每张量独立 CPU fp32 generator，co 用 seed+1） | `kairos/pipelines/diffsynth/_impl/pipelines/aceworld_video_3_1_pre_wam.py`（`infer_action`）、`multi_dit_wrapper.py`（`mot_infer_pure_action_dit_once_with_video_cache`、`mot_pre_video_dit`/`mot_pre_action_dit`） |
+| 物理 FPS RoPE：video 位置 `arange(f)*base_fps/fps`（LIBERO bucket fps=20/3）、UAS 段 `(arange(H)+1)*base_fps/4/action_fps`、latent 段同构（`co_latent_fps`），角度基复用 video 时间轴 cache 第 1 行 | `multi_dit_wrapper.py:884-971`（fps 路径 + `freqs_cis_at_positions`）、`kairos/pipelines/diffsynth/_impl/models/action_physical_rope.py`（已逐位对拍） |
 | Video scheduler：`FlowMatchScheduler(shift=5, sigma_min=0, extra_one_step=True, exponential_shift=True, mu=1.609)`，`set_timesteps` 内按 token 数与 latent 帧数重算 shift | 同上 pipeline 42-70；`calculate_shift` 公式在 `kairos/modules/schedulers/flow_match.py` |
 | Action scheduler：平移版 `shift=5.0, sigma_min=0`；action 不做 CFG | 同上 |
 | Head 接收投影前 time embedding（per-token [1,L,dim] 或标量 [1,dim]） | `kairos/modules/dits/kairos_dit_v2.py:518-534` |
@@ -65,11 +67,12 @@ PYTHONPATH=src venv-rocm10/bin/python scripts/ab_flex_vs_sdpa.py
 
 在同一进程内加载官方 `Simple_Multi_DIT_Wrapper`（strict 加载 missing=0/unexpected=0，参数量 5,403,452,192 与 checkpoint 精确一致）与本实现，同输入同权重对比（`scripts/official_numerical_check.py`，结果 `results/official_numerical_check.json`）：
 
-| 指标 | 首测 | 修复后 | real-only 对齐后 |
-|---|---|---|---|
-| 单步视频速度场 rel_l2 | 1.413 | **0（bit-exact，max_abs=0）** | 0（bit-exact） |
-| 5 步联合循环 future latents rel_l2 | 1.854 | 1.05e-2 | **1.05e-2** |
-| 5 步联合循环 real action rel_l2 | 0.630（结构性） | 0.630（结构性） | **7.2e-3**（norm 968.92 vs 968.69，max_abs=0.5 即 bf16 量化级） |
+| 指标 | 首测 | 修复后 | real-only 对齐后 | 部署语义（Test 3） |
+|---|---|---|---|---|
+| 单步视频速度场 rel_l2 | 1.413 | **0（bit-exact，max_abs=0）** | 0（bit-exact） | —（video 前向同一） |
+| 5 步联合循环 future latents rel_l2 | 1.854 | 1.05e-2 | **1.05e-2** | — |
+| 5 步联合循环 real action rel_l2 | 0.630（结构性） | 0.630（结构性） | **7.2e-3**（norm 968.92 vs 968.69，max_abs=0.5 即 bf16 量化级） | — |
+| 部署循环（infer_action）real action rel_l2 | — | — | — | **1.28e-2**（co-latent 1.66e-2；官方逐行复刻 vs 我们的实现，1 latent history + 3 future、32+32 动作/latent） |
 
 首测发现并修复 4 个真实 bug（各自官方依据 file:line 见 progress.md 03:58 条目）：
 
@@ -82,9 +85,28 @@ PYTHONPATH=src venv-rocm10/bin/python scripts/ab_flex_vs_sdpa.py
 
 **video-stream 等价性依据**：官方 mixed 层中 video 部分输出与纯 video 前向完全一致（video 不 attend action），crosscheck 实测 0.0。
 
+## LIBERO 闭环批测（2026-12-13，官方部署语义）
+
+闭环链路 = 官方 `tools/closed_loop_benchmarks` 协议（`evaluation/server.py` + `run_libero.py` 同款请求/执行合同）+ 我们的 `kairos_rocm` policy 服务（`scripts/libero_policy_server.py`）：
+
+- **policy 核心**：`KairosWAM.predict_action_deploy` = 官方 `WanVideoPipelineACE.infer_action` 镜像。单次视频 prefill（`latents=[清洁 history | 高斯 future]`，per-token timestep `[0 | 1000]`，K/V 缓存一次）+ 5 步 `[UAS-256 | latent-32]` mutual co-denoise；物理 FPS RoPE（video fps=20/3、action/co-latent fps=20、base 16、offset 1）；UAS 输入 mask 每步重置；噪声合同与官方逐位一致（独立 CPU fp32 generator，co 用 seed+1）。
+- **prompt**：每请求按官方 conditioning 链构建（`kairos.inference.embodiment_prompt` + `task_prompt`，公开 `embodiment_mapping`），embodiment prefix + 原始任务指令，Qwen3.5-9B 常驻逐请求编码。
+- **对拍**：官方 `infer_action` 逐行复刻 vs 我们的实现 real action rel_l2=1.28e-2（`results/official_numerical_check.json` Test 3；残差=注意力后端差异经 co-denoise 耦合传播，与 Test 2 同类）；部署循环 0.57s vs 官方复刻 1.45s（单视频 prefill 收益）。
+- **批测**（`results/libero_deploy_t{0-4}.jsonl` + 双视角 1024×592 逐帧标注录像 `results/libero_deploy_t{0-4}_ep0.mp4`）：libero_spatial t0–t4、episode 0、seed 0、220 步上限、execute 24/horizon 36（与旧批测完全同协议）：
+
+| task | 旧语义（0/5） | 部署语义 | 步数 | policy 调用 |
+|---|---|---|---|---|
+| t0 黑碗（盘与烤盅之间→盘上） | false | **true** | 74 | 4 |
+| t1 黑碗（烤盅旁→盘上） | false | **true** | 115 | 5 |
+| t2 黑碗（桌面中心→盘上） | false | **true** | 93 | 4 |
+| t3 黑碗（饼干盒上→盘上） | false | **true** | 103 | 5 |
+| t4 黑碗（柜顶抽屉→盘上） | false | **true** | 147 | 7 |
+
+旧批测（`results/libero_batch_t{0-4}_ep0.jsonl`，real-only 联合循环 + 整数 RoPE）为 0/5；换成官方部署语义后同一协议 **5/5**。旧跑法还有个批测级 bug：服务端把启动时 `--prompt` 固定用于所有请求（5 个任务共用一条指令）——现按官方合同逐请求编码。
+
 ## 边界与已知问题（读数字前必读）
 
-- **语义正确性**：视频 DiT bit-exact；联合循环已按官方 real-only 语义对齐（real action rel_l2 7.2e-3，见上）。e2e 用的是合成渐变视频（本机无机器人数据集），画面纹理状不代表模型语义失效，但也不能证明端到端语义正确。
+- **语义正确性**：视频 DiT bit-exact；联合循环（real-only 路径）rel_l2 7.2e-3；官方部署循环（SimpleWAM + co-denoise + 物理 FPS RoPE）rel_l2 1.28e-2，且该语义在 LIBERO 闭环 5 任务上 5/5 成功（见上节）。e2e 视频合成本地没有机器人数据集之外，闭环结果已提供端到端语义证据。
 - 性能数字均未用 flash-attn/SageAttention；GDN state 走 float32、RoPE 走 float64 complex，这两处不随模型 dtype 缩。
 - flex/SDPA 阈值（4096）介于两个实测点之间，精确交叉点未测。
 - `causal_conv1d` 编译版未安装（ROCm 编译风险），FLA 的 PyTorch 回退足够。

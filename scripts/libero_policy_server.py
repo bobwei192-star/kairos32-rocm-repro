@@ -1,5 +1,5 @@
-"""LIBERO policy service over the official rollout protocol, on our real-only
-KairosWAM implementation (ROCm/gfx1151).
+"""LIBERO policy service over the official rollout protocol, on the official
+deployment semantics (ROCm/gfx1151).
 
 Implements the official closed-loop contract (tools/closed_loop_benchmarks/
 evaluation/server.py + run_libero.py): the client sends the composed
@@ -7,12 +7,21 @@ evaluation/server.py + run_libero.py): the client sends the composed
 checkpoint, normalization stats, UAS masks and returns a denormalized UAS
 action chunk [horizon, 256].
 
-Deviations from the official Generalist service (declared, see progress.md):
-- policy core is src/kairos_rocm (real-only joint loop, legacy action RoPE);
-  the official deployment semantics (SimpleWAM one-step video, mutual
-  co-denoise, physical FPS RoPE) are not implemented;
-- prompts use the official PROMPT_TEMPLATE without the training embodiment
-  prefix (its mapping file is not in the public repository);
+Policy core (src/kairos_rocm KairosWAM.predict_action_deploy) mirrors the
+official WanVideoPipelineACE.infer_action SimpleWAM deployment loop:
+- one video DiT prefill (clean history t=0 + Gaussian future at the fully
+  noised endpoint), K/V cached once;
+- 5-step mutual co-denoise of the joint [UAS-256 | latent-32] action stream;
+- physical FPS RoPE: video positions arange(T)*base_fps/fps (LIBERO bucket
+  visual_512_256_20_20_37: fps=20/3 after the stride-3 downsample, base 16),
+  UAS tokens on the action clock (action_fps=20, offset 1), latent tokens on
+  the co-latent clock (co_latent_fps=20, offset 1);
+- UAS input mask re-zeros inactive slots at input and after every step;
+- noise contract: fresh CPU fp32 generators (video+action from seed,
+  co-latent from seed+1);
+- per-request prompt built with the official conditioning chain
+  (kairos.inference.embodiment_prompt + task_prompt, all-public mappings):
+  embodiment prefix + ' ' + raw task instruction, Qwen-encoded per request;
 - benchmark bank: 'libero' (head_real / input encoders).
 
 Run (GPU venv):
@@ -84,14 +93,44 @@ LIBERO_ACTIVE = tuple(range(14, 23)) + (32,)
 CONTRACT = dict(action='libero_wholebody_chunk_anchor_v2_osc_scaled',
                 gripper='openness_0_closed_1_open', rot6d='column_major')
 
+INFER_CONFIG = REPO / ("upstream/kairos32-official/tools/closed_loop_benchmarks/"
+                       "checkpoints/420k/inference_config.json")
+
+
+def _libero_conditioning():
+    """Replicate evaluation.conditioning.TrainingConditioning for benchmark
+    'libero' (leaf libero_published) from the public inference_config.json:
+    the embodiment prefix comes from kairos.inference.embodiment_prompt with
+    the public kairos.inference.embodiment_mapping (the private mapping_file
+    path in the config is unused by the released package)."""
+    config = json.loads(INFER_CONFIG.read_text())
+    leaf = next(leaf for leaf in config["dataset_lps"]["datasets"]
+                if leaf["dataset_name"] == "libero_published")
+    from kairos.inference.embodiment_prompt import (
+        build_embodiment_prefix,
+        prepare_embodiment_prompt_cfg,
+    )
+    cfg = prepare_embodiment_prompt_cfg(leaf["embodiment_prompt_cfg"])
+    cameras = leaf["camera_keys"]
+    metadata = dict(dataset_name="libero_published", primary_camera=cameras[0],
+                    eposide_view_name=cameras[0], multi_view_view_names=cameras)
+    prefix = build_embodiment_prefix(metadata, cfg)
+    if not prefix or "unspecified" in prefix:
+        raise ValueError(f"Unresolved libero embodiment prompt: {prefix!r}")
+    return cfg, metadata, prefix
+
 
 class Policy:
-    def __init__(self, prompt: str, benchmark_head: str = BENCHMARK_HEAD):
+    def __init__(self, prompt: str | None = None, benchmark_head: str = BENCHMARK_HEAD):
         device = torch.device("cuda")
         dtype = torch.bfloat16
         self.device, self.dtype = device, dtype
         self.stats = json.loads(STATS_PATH.read_text())
         self.state_mask = np.array([i in LIBERO_ACTIVE for i in range(256)], bool)
+
+        print("[load] official conditioning contract ...", flush=True)
+        self.embodiment_cfg, self.embodiment_metadata, self.embodiment_prefix = _libero_conditioning()
+        print(f"[load] prefix: {self.embodiment_prefix!r}", flush=True)
 
         print("[load] vae ...", flush=True)
         t0 = time.perf_counter()
@@ -102,16 +141,10 @@ class Policy:
         self.vae = vae.to(dtype=dtype, device=device)
         print(f"[load] vae done {time.perf_counter()-t0:.1f}s", flush=True)
 
-        print("[load] qwen encode prompt, then release ...", flush=True)
+        print("[load] qwen text encoder (resident, per-request prompt) ...", flush=True)
         t0 = time.perf_counter()
-        text_encoder = QwenTextEncoder(str(QWEN_DIR), device, dtype=dtype)
-        self.context, self.context_mask = text_encoder.encode(
-            [PROMPT_TEMPLATE.format(task=prompt.strip())])
-        del text_encoder
-        torch.cuda.empty_cache()
-        print(f"[load] context {list(self.context.shape)} "
-              f"mask {None if self.context_mask is None else list(self.context_mask.shape)} "
-              f"{time.perf_counter()-t0:.1f}s", flush=True)
+        self.text_encoder = QwenTextEncoder(str(QWEN_DIR), device, dtype=dtype)
+        print(f"[load] qwen done {time.perf_counter()-t0:.1f}s", flush=True)
 
         print("[load] dit checkpoint ...", flush=True)
         t0 = time.perf_counter()
@@ -135,10 +168,26 @@ class Policy:
             latent = self.vae.encode([video_rgb], self.device)[0]  # [48, Lt, h, w]
         return latent.unsqueeze(0).to(self.dtype)
 
+    def _encode_prompt(self, instruction: str):
+        """Official conditioning.prompt chain: strip any POV wrapper, prepend
+        the deterministic embodiment prefix, Qwen-encode."""
+        import random
+
+        from kairos.inference.embodiment_prompt import maybe_apply_embodiment_prompt
+        from kairos.inference.task_prompt import model_prompt
+
+        task = model_prompt(self.benchmark_head, instruction)
+        prompt = maybe_apply_embodiment_prompt(
+            task, self.embodiment_metadata, self.embodiment_cfg, random.Random(0))
+        return self.text_encoder.encode([prompt])
+
     def predict(self, request: dict) -> dict:
         state = np.asarray(request["state_uas"], dtype=np.float32)
         if state.shape != (256,) or not np.isfinite(state).all():
             raise ValueError("state_uas must be a finite physical 256-vector")
+        instruction = request.get("prompt")
+        if not isinstance(instruction, str) or not instruction.strip():
+            raise ValueError("prompt must be a nonempty task instruction")
         horizon = int(request.get("horizon", HORIZON))
         if horizon != HORIZON:
             raise ValueError(f"horizon must be {HORIZON} (training branch)")
@@ -150,23 +199,26 @@ class Policy:
                                       self.state_mask[None].copy())
         state_norm[0][~self.state_mask] = 0.0
         robot_state = torch.as_tensor(state_norm, device=self.device, dtype=self.dtype)
+        context, context_mask = self._encode_prompt(instruction)
 
         png = base64.b64decode(request["image_png"], validate=True)
         history_latents = self._history_latents(png)
-        latent_h, latent_w = history_latents.shape[3], history_latents.shape[4]
-        future_noise = torch.zeros(1, 48, 0, latent_h, latent_w,
-                                   device=self.device, dtype=self.dtype)
-        active = torch.tensor([i in LIBERO_ACTIVE for i in range(256)],
-                              dtype=torch.bool, device=self.device)
+        action_mask = torch.zeros(1, horizon, 256, dtype=torch.bool, device=self.device)
+        action_mask[0, :, LIBERO_ACTIVE] = True
         generator_seed = int(request.get("seed", 0))
 
+        # Official deployment contract for the LIBERO bucket
+        # visual_512_256_20_20_37 (temporal_contract: video 20 fps, stride 3,
+        # VAE compression 4 -> 13 VAE input frames = 4 latent frames;
+        # action/latent horizons 36 at 20 Hz).
         with torch.inference_mode():
-            _, real_a = self.engine.predict_action(
-                history_latents, future_noise, self.context, self.context_mask,
-                robot_state,
-                torch.zeros(1, horizon, 256, device=self.device, dtype=self.dtype),
-                num_steps=steps, benchmark=self.benchmark_head, seed=generator_seed,
-                cfg_scale=1.0, active_action_slots=active,
+            real_a, co_a = self.engine.predict_action_deploy(
+                history_latents, context, context_mask, robot_state,
+                action_mask, self.benchmark_head,
+                fps=20.0 / 3.0, action_fps=20.0, co_latent_fps=20.0,
+                fps_rope_base_fps=16.0, action_start_frame_offset=1.0,
+                latent_future_frames=3, action_horizon=horizon,
+                co_latent_horizon=horizon, num_steps=steps, seed=generator_seed,
             )
         values = real_a.float().cpu().numpy()
         if values.shape != (1, horizon, 256) or not np.isfinite(values).all():
@@ -176,8 +228,8 @@ class Policy:
         # stats before returning (gripper slot 32 keeps its own 0-1 scale;
         # inactive slots return 0).
         from kairos.datasets.uas_wholebody.stats import denormalize_q1_q99
-        action_mask = np.broadcast_to(self.state_mask, values.shape).copy()
-        physical = denormalize_q1_q99(values, self.stats["action"], action_mask)
+        action_mask_np = np.broadcast_to(self.state_mask, values.shape).copy()
+        physical = denormalize_q1_q99(values, self.stats["action"], action_mask_np)
         if not np.isfinite(physical).all():
             raise RuntimeError("non-finite denormalized action")
         return dict(benchmark=self.benchmark_head, checkpoint=self.checkpoint,
@@ -186,12 +238,18 @@ class Policy:
                     action_slots=list(LIBERO_ACTIVE),
                     active_slots=LIBERO_ACTIVE,
                     libero_contract=CONTRACT,
-                    policy_core="kairos_rocm real-only joint loop (legacy action RoPE)")
+                    video_fps=20.0 / 3.0, vae_frames=4,
+                    co_latent_horizon=horizon, co_latent_fps=20.0,
+                    latent_action_codenoise=True,
+                    policy_core="kairos_rocm SimpleWAM deploy loop "
+                                "(one video prefill + 5-step mutual co-denoise, "
+                                "physical FPS RoPE)")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--prompt", required=True)
+    parser.add_argument("--prompt", default=None,
+                        help="deprecated: prompts come per request; kept for compatibility")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8008)
     parser.add_argument("--benchmark-head", default=BENCHMARK_HEAD)
@@ -216,7 +274,11 @@ def main() -> None:
                                  horizon=HORIZON, denoising_steps=DENOISING_STEPS,
                                  target_wh=list(TARGET_WH),
                                  libero_contract=CONTRACT,
-                                 policy_core="kairos_rocm real-only joint loop (legacy action RoPE)"))
+                                 video_fps=20.0 / 3.0, vae_frames=4,
+                                 co_latent_fps=20.0,
+                                 policy_core="kairos_rocm SimpleWAM deploy loop "
+                                             "(one video prefill + 5-step mutual co-denoise, "
+                                             "physical FPS RoPE)"))
 
         def do_POST(self):
             if self.path != "/predict":

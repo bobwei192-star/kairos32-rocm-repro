@@ -584,6 +584,121 @@ def main() -> None:
         print(f"[test2-video-crosscheck] "
               f"{json.dumps(result['test2_video_stream_crosscheck'])}", flush=True)
 
+        # ================= Test 3: SimpleWAM deployment loop =================
+        # Official WanVideoPipelineACE.infer_action (wam_infer_mode='action',
+        # SimpleWAM one-step video prefill + 5-step mutual co-denoise with
+        # physical FPS RoPE), replicated line by line, vs
+        # KairosWAM.predict_action_deploy.  Deployment contract: 1 history
+        # latent frame + 3 future latent frames (LIBERO bucket 20 fps,
+        # stride 3, VAE compression 4), action/latent horizons 32.
+        t0 = time.perf_counter()
+        from kairos.pipelines.diffsynth._impl.models.multi_dit_wrapper import (
+            mot_dit_blocks_forward,
+            mot_infer_pure_action_dit_once_with_video_cache,
+            mot_pre_video_dit,
+        )
+        frames3, horizon3, co_horizon3 = 4, 32, 32
+        video_seq_len3 = frames3 * tokens_per_frame  # 448
+        fps3, action_fps3, co_fps3, base_fps3 = 20.0 / 3.0, 20.0, 20.0, 16.0
+        offset3 = 1.0
+        seed3 = SEED + 3000
+
+        # official noise recipe (fresh CPU fp32 generators per tensor)
+        def official_noise(shape, noise_seed):
+            gen = torch.Generator("cpu").manual_seed(noise_seed)
+            return torch.randn(shape, generator=gen, dtype=torch.float32).to(
+                device=DEVICE, dtype=DTYPE)
+
+        noise_video3 = official_noise((1, 48, frames3, 16, 28), seed3)
+        first_frame3 = latents_full[:, :, :1].clone()
+        latents3 = noise_video3.clone()
+        latents3[:, :, :history_frames] = first_frame3
+        noise_action3 = official_noise((1, horizon3, 256), seed3)
+        noise_co3 = official_noise((1, co_horizon3, 32), seed3 + 1)
+
+        # LIBERO-style UAS input mask (inactive slots exercised)
+        active_slots = torch.zeros(256, dtype=torch.bool)
+        active_slots[14:23] = True
+        active_slots[32] = True
+        action_mask3 = active_slots.reshape(1, 1, 256).expand(1, horizon3, 256).clone()
+        latents_action3 = noise_action3 * action_mask3.to(device=DEVICE, dtype=DTYPE)
+        latents_co3 = noise_co3.clone()
+
+        video_sched3 = OfficialFlowMatchScheduler(
+            shift=5, sigma_min=0.0, extra_one_step=True, exponential_shift=True,
+            exponential_shift_mu=1.609)
+        video_sched3.set_timesteps(NUM_STEPS, denoising_strength=1.0, training=False,
+                                   dynamic_shift_len=tokens_per_frame, num_frames=frames3)
+        prefill_t3 = video_sched3.timesteps.max().reshape(1).to(device=DEVICE, dtype=DTYPE)
+
+        mask_kwargs3 = {key: value for key, value in mask_kwargs().items()
+                        if key != "action_attend_video_mode"}
+        masks3 = build_mot_attention_mask_info_dict_wrapper(
+            video_seq_len=video_seq_len3, action_seq_len=horizon3 + co_horizon3,
+            video_tokens_per_frame=tokens_per_frame,
+            num_history_frames=history_frames, device=DEVICE,
+            mask_types=["video_action_mixed", "video_only", "action_only",
+                        "action_with_video_cache"],
+            action_attend_video_mode="all_history_causal",
+            action_real_len=horizon3, co_visibility="mutual", co_valid=None,
+            **mask_kwargs3)
+
+        video_pre3 = mot_pre_video_dit(
+            dit=vd, first_frame_latents=first_frame3, latents=latents3,
+            context=context, context_mask=context_mask,
+            fuse_vae_embedding_in_latents=True, timestep=prefill_t3,
+            fps=fps3, base_fps=base_fps3)
+        kv_out = mot_dit_blocks_forward(
+            dit_d={"video": vd}, attention_mask_d=masks3,
+            embed_d={"video": video_pre3["x"]}, freqs_d={"video": video_pre3["freqs"]},
+            context_d={"video": {"context": video_pre3["context"],
+                                 "context_mask": video_pre3["context_mask"]}},
+            t_mod_d={"video": video_pre3["t_mod"]},
+            video_seq_len=video_seq_len3, return_kv_cache=True)
+        video_kv_cache3 = kv_out["kv_cache"]["video"]
+
+        for progress_id in range(NUM_STEPS):
+            timestep_action3 = action_sched.timesteps[progress_id].unsqueeze(0).to(
+                device=DEVICE, dtype=DTYPE)
+            pred_action3, pred_co3 = mot_infer_pure_action_dit_once_with_video_cache(
+                action_dit=wrapper.action_dit, latents_action=latents_action3,
+                timestep_action=timestep_action3, context=context,
+                context_mask=context_mask, attention_mask_d=masks3,
+                video_kv_cache=video_kv_cache3, video_seq_len=video_seq_len3,
+                co_latent_tokens=latents_co3, co_latent_fps=co_fps3,
+                fps=action_fps3, base_fps=30.0, rope_mode="physical",
+                video_freqs=vd.freqs, physical_base_fps=base_fps3,
+                temporal_compression_factor=4.0, start_frame_offset=offset3,
+                action_domain="real")
+            latents_co3 = action_sched.step(pred_co3, timestep_action3, latents_co3)
+            latents_action3 = action_sched.step(pred_action3, timestep_action3, latents_action3)
+            latents_action3 = latents_action3 * action_mask3.to(device=DEVICE, dtype=DTYPE)
+        official_deploy_seconds = time.perf_counter() - t0
+
+        t0 = time.perf_counter()
+        our_real3, our_co3 = engine.predict_action_deploy(
+            first_frame3, context, context_mask, None, action_mask3.to(DEVICE),
+            BENCHMARK, fps=fps3, action_fps=action_fps3, co_latent_fps=co_fps3,
+            fps_rope_base_fps=base_fps3, action_start_frame_offset=offset3,
+            latent_future_frames=frames3 - history_frames,
+            action_horizon=horizon3, co_latent_horizon=co_horizon3,
+            num_steps=NUM_STEPS, seed=seed3)
+        ours_deploy_seconds = time.perf_counter() - t0
+
+        result["test3_deployment_simple_wam"] = {
+            "contract": dict(latent_frames=frames3, history_frames=history_frames,
+                             tokens_per_frame=tokens_per_frame, horizon=horizon3,
+                             co_latent_horizon=co_horizon3, fps=fps3,
+                             action_fps=action_fps3, co_latent_fps=co_fps3,
+                             base_fps=base_fps3, start_frame_offset=offset3,
+                             seed=seed3),
+            "real_action": compare(our_real3, latents_action3),
+            "co_latent": compare(our_co3, latents_co3),
+            "official_seconds": official_deploy_seconds,
+            "ours_seconds": ours_deploy_seconds,
+        }
+        print(f"[test3] {json.dumps(result['test3_deployment_simple_wam'])}", flush=True)
+
     result["warnings"] = sorted({str(w.message)[:300] for w in caught})
     result["elapsed_seconds"] = time.perf_counter() - started
 
@@ -668,6 +783,20 @@ def main() -> None:
         "Video-stream crosscheck: pure-video velocity on the loop's final "
         "latents at the last timestep (rel_l2 0.0 across rounds) quantifies "
         "the shared video path; the action stream shares the same video K/V.",
+        "Test 3 semantics (deployment): official WanVideoPipelineACE.infer_action "
+        "(wam_infer_mode='action') replicated line by line -- SimpleWAM one-step "
+        "video prefill (latents = [clean history | Gaussian future], per-token "
+        "timestep [0 | video schedule max], post-RoPE K/V cached once), then 5 "
+        "action steps on the joint [UAS-256 | latent-32] sequence (mutual "
+        "co-denoise, one shared action timestep, physical FPS RoPE per segment "
+        "clock: UAS at action_fps offset 1, latent at co_latent_fps offset 1). "
+        "Action queries read EVERY video token (all_history_causal) plus the "
+        "full action sequence, so the cached-path attention is plain full "
+        "attention over [video | action] K/V; GATED video layers carry no cache "
+        "and run action-only attention. UAS input mask re-zeros inactive slots "
+        "at input and after every solver step. Noise contract: fresh CPU fp32 "
+        "generators (video + action from seed, co-latent from seed+1) -- both "
+        "sides produce identical noise bit-for-bit.",
     ]
     result["notes"] = notes
 
@@ -687,6 +816,14 @@ def main() -> None:
           f"max_abs={result['test2_joint_5step']['real_action']['max_abs_diff']:.3e}")
     print(f"Test2 video crosscheck: "
           f"rel_l2={result['test2_video_stream_crosscheck']['metrics']['rel_l2']:.3e}")
+    if "test3_deployment_simple_wam" in result:
+        t3 = result["test3_deployment_simple_wam"]
+        print(f"Test3 deploy real action: "
+              f"rel_l2={t3['real_action']['rel_l2']:.3e} "
+              f"max_abs={t3['real_action']['max_abs_diff']:.3e}")
+        print(f"Test3 deploy co latent:   "
+              f"rel_l2={t3['co_latent']['rel_l2']:.3e} "
+              f"max_abs={t3['co_latent']['max_abs_diff']:.3e}")
     print(f"total {result['elapsed_seconds']:.1f}s -> {OUTPUT}")
 
 
