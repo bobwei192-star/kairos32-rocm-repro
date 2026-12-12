@@ -80,11 +80,10 @@ def test_video_and_action_forward_small():
     assert len(cache) == 4  # one slot per layer; GATED slots are None.
     assert cache[3] is None
     assert cache[0]["k"].shape == (1, 8, 32)
-    latent, real = action(torch.randn(1, 2, 6), torch.randn(1, 2, 8), torch.tensor([0.5]),
-                          context, context_mask, torch.randn(1, 5), cache)
-    assert latent.shape == (1, 2, 6)
+    real = action(torch.randn(1, 2, 8), torch.tensor([0.5]),
+                  context, context_mask, torch.randn(1, 5), cache, None, 4)
     assert real.shape == (1, 2, 8)
-    assert torch.isfinite(latent).all() and torch.isfinite(real).all()
+    assert torch.isfinite(real).all()
 
 
 def test_history_mask_and_dual_flow_visibility():
@@ -107,13 +106,13 @@ def test_joint_loop_and_head_unpatchify():
     history = torch.randn(1, 4, 1, 4, 4)
     future_noise = torch.randn(1, 4, 1, 4, 4)
     with torch.inference_mode():
-        future_video, latent, real = engine.predict_action(
+        future_video, real = engine.predict_action(
             history, future_noise, ctx, mask, torch.randn(1, 5),
-            torch.randn(1, 2, 6), torch.randn(1, 2, 8), num_steps=5, seed=0,
+            torch.randn(1, 2, 8), num_steps=5, seed=0,
         )
     assert future_video.shape == (1, 4, 1, 4, 4)
-    assert latent.shape == (1, 2, 6) and real.shape == (1, 2, 8)
-    assert torch.isfinite(future_video).all() and torch.isfinite(latent).all() and torch.isfinite(real).all()
+    assert real.shape == (1, 2, 8)
+    assert torch.isfinite(future_video).all() and torch.isfinite(real).all()
 
 
 def test_flow_match_scheduler_official_values():
@@ -150,21 +149,19 @@ def test_cfg_video_only_matches_manual_two_pass():
     generator = torch.Generator().manual_seed(0)
     history = torch.randn(1, 4, 1, 4, 4, generator=generator)
     noise = torch.randn(1, 4, 1, 4, 4, generator=generator)
-    la = torch.randn(1, 2, 6, generator=generator)
     ra = torch.randn(1, 2, 8, generator=generator)
     proprio = torch.randn(1, 5, generator=generator)
     with torch.inference_mode():
-        video_plain, latent_plain, real_plain = engine.predict_action(
-            history, noise, ctx, mask, proprio, la, ra, num_steps=1, seed=None)
-        video_cfg, latent_cfg, real_cfg = engine.predict_action(
-            history, noise, ctx, mask, proprio, la, ra, num_steps=1, seed=None,
+        video_plain, real_plain = engine.predict_action(
+            history, noise, ctx, mask, proprio, ra, num_steps=1, seed=None)
+        video_cfg, real_cfg = engine.predict_action(
+            history, noise, ctx, mask, proprio, ra, num_steps=1, seed=None,
             cfg_scale=2.0, negative_context=nega)
         # Manual reference: same schedulers (1 step, sigma=1 -> step is sample - velocity).
         latents0 = torch.cat((history, noise), dim=2)
         _, vel_p = video.forward_with_cache(latents0, 1, ctx, mask, future_timestep=torch.tensor([1000.0]))
         _, vel_n = video.forward_with_cache(latents0, 1, nega, mask, future_timestep=torch.tensor([1000.0]))
         expected_future = (noise - (vel_n + 2.0 * (vel_p - vel_n))[:, :, 1:])
-    torch.testing.assert_close(latent_cfg, latent_plain, rtol=1e-5, atol=1e-6)
     torch.testing.assert_close(real_cfg, real_plain, rtol=1e-5, atol=1e-6)
     torch.testing.assert_close(video_cfg, expected_future, rtol=1e-5, atol=1e-6)
     torch.testing.assert_close(video_plain, (noise - vel_p[:, :, 1:]), rtol=1e-5, atol=1e-6)

@@ -297,10 +297,25 @@
 - `tests/test_primitives.py`：GDN 顺序参考实现按官方序同步（容差未放松），**8 tests passed**（PYTHONPATH=src，venv python）。
 - runtime patch 边界不变：fla_local kernel 因 tl.make_block_ptr 移除仍走 F.conv1d 回退（bit-exact）+ pip fla 0.6.1 + fp32 torch 层归一重实现（本轮按官方序重写，micro-test 0.0）。
 
-## 已知未完成（2026-12-12 03:58 更新）
+## 2026-12-12 11:04 — 联合循环对齐官方 real-only 语义：real action rel_l2 0.630 → 7.2e-3（第 5 个 bug：t vs t_mod）
 
-- ~~语义与官方数值一致性尚无官方参考输出~~：官方 3.2 代码已公开（kairos-agi/kairos32），13 项契约对拍已完成（results/official_contract_comparison.md）；~~数值级参考输出对比待做~~：**已完成且收敛**（03:58 条目：Test1 视频速度场 bit-exact、Test2 视频 crosscheck bit-exact；Test2 real action 0.630 为结构性差异，见下）。
-- Test2 real action rel_l2 0.630 定性为结构性差异（我们双流 co-run vs 官方非 co 单域 + 全量视频 cache + token 序/RoPE 错位）；如需对齐官方需改 `predict_action` 实现路线，属语义取舍非 bug。
+- 背景与目标：03:58 条目遗留的 Test2 real action 0.630 定性为结构性差异（双流 co-run + 全量视频 cache）。本轮按官方非 co 路径语义重写 action 路线，目标 Test2 全指标 <1e-2 量级。
+- **等价性论证（先想清楚再动手）**：读官方 `mot_dit_blocks_forward`（multi_dit_wrapper.py:1253-1517）+ `_build_mot_mask_mod`（multi_dit_wrapper_mask_utils.py:169-342）+ 联合循环体（aceworld_video_3_1_pre_wam.py:1960-2100）确认：官方配置（strict 加载实测：video_attend_action=False、action_attend_video_mode='history'、restrict_history_query_to_history=True、action 层全 FA、attn_method=flex）下 **video 从不 attend action** → 官方 mixed 层（SWA/DSWA 层 video+action 拼接联合注意力）里 video 部分的输出与纯 video 前向 bit 一致 → 我们的「video 先行 → 同步 K/V cache → action 消费」两段式与官方逐层联合**数学等价**，前提是 action 侧可见性与官方 mixed 掩码逐点一致：SWA/DSWA 层 action 只见 **history 帧** K/V（case 3：`av_visible = q_action & kv_video & kv_history`）+ 全部 action token；GATED 层走官方 split 分支（action_only@FA，不见任何视频）。
+- **实现改动**：① `model.py ActionDiT.forward` 改 real-only 单流（去 latent co-run；encoder/head/proprio 的 bank 选择机制不变），新增 `video_history_tokens` 参数按官方掩码限制视频 K/V 可见性（None=全可见，仅旧测试兼容）；② `pipeline.py predict_action` 去 latent 流、返回 (future_latents, real_a)，每步传 `history_frames*tokens_per_frame`；③ 同步 4 个调用方（tests/test_primitives.py、scripts/e2e_real.py、scripts/bench_gpu.py、scripts/official_numerical_check.py）。
+- **首跑仍 0.625 → 逐层探针定位第 5 个 bug**：`scripts/official_action_probe.py`（新增，官方联合 step-0 双侧 hook 对比）显示 encoder tokens/freqs/block 输入全部 bit-exact，但 **block0 的 norm_q 输出就发散**（我们 171.4 vs 官方 185.4）。权重逐张比对 bit-identical、`scripts/official_action_tmod_probe.py` 微探针证明 t/t_mod/调制/q 链在**相同输入**下 bit-exact → 唯一解释是前向实际喂错了调制值。根因：`ActionDiT.forward` 调 `block.project(x, freqs, t)` 传了时间嵌入 **t [1,1024]** 而非 **t_mod [1,6,1024]**——`(modulation + t)` 经 [1,1024]→[1,6,1024] broadcast 错误地加到全部 6 个调制 chunk（应为 modulation+t_mod）。该 bug 自首版就有（解释了改动前后 rel 几乎不变 0.630→0.625：分歧在 attention 掩码生效之前）。修复：model.py:516 改传 `t_mod`。VideoDiT 两处调用一直是 t_mod，未受影响。
+- **修复后数字**（`results/official_numerical_check.json`，25.7s EXIT=0；8 tests passed）：
+  - Test1 速度场 **0.0（bit-exact）**；Test2 video crosscheck **0.0**；GDN-order probe 5.202e-2（不变）。
+  - Test2 future latents **1.052e-2**；**Test2 real action rel_l2 = 7.190e-3**（norm 968.92 vs 968.69，max_abs=0.5、mean_abs=5.3e-2——bf16 量化级噪声；此前 0.630/23.4）。四项全部进入 1e-2 量级，**对齐目标达成**。
+  - 残余 7e-3 归因：官方 mixed 层走 compiled flex_attention（BlockMask 全序列），我们 video 部分走同 kernel、action 部分在 GATED 层走 SDPA 无掩码全注意力 + dense bool 可见性掩码——kernel 级 bf16 求和序差异，5 步循环轻微信号放大。
+- 文档：README 对拍表加第三列（real-only 对齐后）+ 第 5 个 bug 记述；边界节「结构性差异」声明改为已对齐。
+- 任务 B 并行启动：Python 3.10.19（uv）装好；官方 `tools/closed_loop_benchmarks/simulators/setup.py --install` 后台安装中（env-root=tools/closed_loop_benchmarks/env，pinned LIBERO 8f1084e + MuJoCo 2.3.7 + robosuite 1.4.0；libero 是 installer 首个 venv，robotwin/cuRobo 无 CUDA 12.6 预期失败不影响）。
+
+## 已知未完成（2026-12-12 11:04 更新）
+
+- ~~Test2 real action 0.630 结构性差异~~：**已对齐**（11:04 条目，real action rel_l2 7.2e-3）。
+
+- ~~语义与官方数值一致性尚无官方参考输出~~：官方 3.2 代码已公开（kairos-agi/kairos32），13 项契约对拍已完成（results/official_contract_comparison.md）；数值级参考输出对比**已完成且收敛**（Test1 bit-exact、Test2 real action 7.2e-3，见 11:04 条目）。
+- ~~Test2 real action 0.630 结构性差异~~：已通过 real-only 对齐解决（11:04 条目）。
 - 官方 3.2 新增特性（FPS-RoPE / co-denoise / UAS mask / Simple-WAM）未实现，按 checkpoint 默认关闭态处理。
 - 本地 checkpoint 的 `kairos_wam_switches` 元数据开关状态未复核。
 - flex/SDPA 阈值交叉点（1950–8190 token 之间）精确值〔待实测〕（scripts/measure_flex_crossover.py 已就绪）。

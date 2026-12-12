@@ -413,7 +413,6 @@ def main() -> None:
                                generator=generator)
     context = torch.randn(1, 23, 4096, device=DEVICE, dtype=DTYPE, generator=generator)
     real_noise = torch.randn(1, action_seq_len, 256, device=DEVICE, dtype=DTYPE, generator=generator)
-    latent_noise = torch.randn(1, action_seq_len, 32, device=DEVICE, dtype=DTYPE, generator=generator)
     context_mask = torch.ones(1, 23, dtype=torch.bool, device=DEVICE)
     first_frame = latents_full[:, :, :1].clone()
     future_noise = latents_full[:, :, 1:].clone()
@@ -421,7 +420,7 @@ def main() -> None:
         "latents": list(latents_full.shape), "context": list(context.shape),
         "context_mask": list(context_mask.shape),
         "benchmark": BENCHMARK,
-        "generation_order": ["latents", "context", "real_noise", "latent_noise"],
+        "generation_order": ["latents", "context", "real_noise"],
     }
 
     # schedulers (official module used on both sides for the sigma schedule)
@@ -548,9 +547,9 @@ def main() -> None:
         official_seconds = time.perf_counter() - t0
 
         t0 = time.perf_counter()
-        our_future, our_latent_a, our_real_a = engine.predict_action(
+        our_future, our_real_a = engine.predict_action(
             first_frame, future_noise, context, context_mask, None,
-            latent_noise, real_noise, num_steps=NUM_STEPS, seed=None,
+            real_noise, num_steps=NUM_STEPS, seed=None,
             benchmark=BENCHMARK)
         ours_seconds = time.perf_counter() - t0
 
@@ -559,12 +558,6 @@ def main() -> None:
             "real_action": compare(our_real_a, official_action),
             "official_seconds": official_seconds,
             "ours_seconds": ours_seconds,
-            "latent_stream": {
-                "ours_norm": float(our_latent_a.float().norm()),
-                "note": ("latent stream exists only in our implementation; the official "
-                         "non-co-denoise joint loop denoises the real (UAS-256) stream alone, "
-                         "so there is no official counterpart to compare against"),
-            },
         }
         print(f"[test2] {json.dumps(result['test2_joint_5step'])}", flush=True)
 
@@ -661,21 +654,20 @@ def main() -> None:
         "build_mot_attention_mask_info_dict_wrapper), so mask construction is not "
         "an error source; the remaining Test 2 differences are structural (see "
         "below), not kernel-level.",
-        "Test 2 structural difference (expected): the official non-co-denoise joint "
-        "loop runs only the real (UAS-256) action stream (action_domain='real', "
-        "32 tokens); our predict_action co-runs a latent stream (32 tokens, dim 32) "
-        "concatenated with the real stream, so our real tokens can attend to latent "
-        "tokens that the official run does not have. Additionally, in the official "
-        "mixed-attention layers the action queries see only HISTORY video tokens "
-        "(action_attend_video_mode='history', video_attend_action=False), and in "
-        "GATED layers the action stream sees no video at all; our ActionDiT consumes "
-        "a same-step full video K/V cache (history+future) at every SWA/DSWA layer.",
-        "Token order (measured this round): official co-denoise orders tokens "
-        "[UAS..., latent...] while ours orders [latent..., real...]; RoPE "
-        "positions differ accordingly. Combined with the extra latent K/V tokens "
-        "and the full-video cache, the real-stream mismatch (rel_l2 0.63) is "
-        "structural, not a weight-loading error -- the video-stream crosscheck "
-        "(rel_l2 0.0 on the same final latents) quantifies the shared part.",
+        "Test 2 semantics (real-only alignment): predict_action now mirrors the "
+        "official non-co-denoise joint path exactly -- the action DiT denoises "
+        "the real (UAS-256) stream alone (no latent co-run), and per layer it "
+        "reproduces the official mask rules with video_attend_action=False and "
+        "action_attend_video_mode='history': at SWA/DSWA layers action queries "
+        "consume the same step's video K/V restricted to HISTORY tokens "
+        "(the official mixed branch's case 3), and at GATED video layers the "
+        "official split branch gives action-only full attention.  The "
+        "video-then-cache two-phase split is exact because video never "
+        "attends action (video_attend_action=False), so the official mixed "
+        "attention decomposes into identical per-stream computations.",
+        "Video-stream crosscheck: pure-video velocity on the loop's final "
+        "latents at the last timestep (rel_l2 0.0 across rounds) quantifies "
+        "the shared video path; the action stream shares the same video K/V.",
     ]
     result["notes"] = notes
 

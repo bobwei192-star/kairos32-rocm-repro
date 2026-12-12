@@ -466,23 +466,31 @@ class ActionDiT(nn.Module):
         return freqs[:length].view(length, 1, -1).to(device)
 
     def forward(
-        self, latent: torch.Tensor, real: torch.Tensor, timestep: torch.Tensor,
+        self, real: torch.Tensor, timestep: torch.Tensor,
         context: torch.Tensor, context_mask: Optional[torch.Tensor],
         proprio: torch.Tensor, video_cache: list[dict], benchmark: Optional[str] = None,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Joint dual-flow update using cached video K/V.
+        video_history_tokens: Optional[int] = None,
+    ) -> torch.Tensor:
+        """Official real-only joint update (infer_video_action_joint, non-co).
 
-        Token order is [latent flow, real flow].  Video cannot see actions;
-        latent can see video+latent; real can see video+latent+real.
+        The action sequence is the encoded real (UAS-256) stream alone; the
+        official non-co path runs no latent co-flow.  Per layer, mirroring
+        mot_dit_blocks_forward with the joint mask flags (video_attend_action
+        =False, action_attend_video_mode='history'): at SWA/DSWA layers the
+        action queries consume the current step's video K/V restricted to
+        history-frame tokens (video_action_mixed mask, case 3); at GATED video
+        layers the official split branch runs action-only full attention.
+
+        `video_history_tokens` is the number of leading video K/V tokens that
+        belong to history frames (history_frames * tokens_per_frame).  None
+        exposes the whole video cache (legacy behaviour, not the official
+        joint-loop contract).
         """
         if len(video_cache) != len(self.blocks):
             raise ValueError(f"Expected {len(self.blocks)} cache slots, got {len(video_cache)}")
         context_mask = normalize_context_mask(context_mask)
-        latent_tokens = self.action_encoder_latent(latent)
         real_encoder = self.action_encoder_real.benchmark(benchmark)
-        real_tokens = real_encoder(real)
-        x = torch.cat((latent_tokens, real_tokens), dim=1)
-        latent_length = latent.shape[1]
+        x = real_encoder(real)
         freqs = self.rope(x.shape[1], x.device)
         # Official mot_pre_action_dit runs this chain under fp32 autocast
         # (:1027); the global timestep keeps the same [1, ...] shape on both
@@ -504,29 +512,21 @@ class ActionDiT(nn.Module):
                 )), dim=3)
         text = self.text_embedding(context)
         n = x.shape[1]
-        visible = torch.ones(n, n, dtype=torch.bool, device=x.device)
-        visible[latent_length:, :latent_length] = False
-        for layer, (block, cached) in enumerate(zip(self.blocks, video_cache)):
-            residual, q, k, v, gate, shift, scale, gate_mlp, _ = block.project(x, freqs, t)
+        for block, cached in zip(self.blocks, video_cache):
+            residual, q, k, v, gate, shift, scale, gate_mlp, _ = block.project(x, freqs, t_mod)
             if cached is None:
-                # Video GATED layer: action branch attends only within actions.
-                out = Attention.attend(q, k, v, self.num_heads, visible)
+                # Video GATED layer: official split branch, action attends
+                # only within actions (action_only@FA).
+                out = Attention.attend(q, k, v, self.num_heads)
             else:
                 k_all = torch.cat((cached["k"], k), dim=1)
                 v_all = torch.cat((cached["v"], v), dim=1)
-                # Cached video is visible to both action flows.
-                full_mask = torch.cat((
-                    torch.ones(n, cached["k"].shape[1], dtype=torch.bool, device=x.device), visible
-                ), dim=1)
-                out = Attention.attend(q, k_all, v_all, self.num_heads, full_mask)
-            x_latent = block.finish(
-                residual[:, :latent_length], out[:, :latent_length], gate, shift, scale,
-                gate_mlp, text, context_mask, "latent",
-            )
-            x_real = block.finish(
-                residual[:, latent_length:], out[:, latent_length:], gate, shift, scale,
-                gate_mlp, text, context_mask, "real",
-            )
-            x = torch.cat((x_latent, x_real), dim=1)
-        head_real = self.head_real.benchmark(benchmark)
-        return self.head_latent(x[:, :latent_length]), head_real(x[:, latent_length:])
+                if video_history_tokens is None:
+                    out = Attention.attend(q, k_all, v_all, self.num_heads)
+                else:
+                    visible = torch.zeros(n, k_all.shape[1], dtype=torch.bool, device=x.device)
+                    visible[:, :video_history_tokens] = True  # history video
+                    visible[:, k_all.shape[1] - n:] = True    # all action tokens
+                    out = Attention.attend(q, k_all, v_all, self.num_heads, visible)
+            x = block.finish(residual, out, gate, shift, scale, gate_mlp, text, context_mask, "real")
+        return self.head_real.benchmark(benchmark)(x)

@@ -2,10 +2,10 @@
 
 FlowMatchScheduler mirrors upstream kairos/modules/schedulers/flow_match.py
 (equations only; training-weight branches kept for fidelity).  KairosWAM
-predict_action mirrors the official KairosEmbodiedWAMPipeline.infer_video_action_joint:
-each step runs one video DiT forward on the evolving latents (per-token
-timestep, history pinned to first-frame latents) and one joint action forward
-that consumes that step's video K/V.
+predict_action mirrors the official KairosEmbodiedWAMPipeline.infer_video_action_joint
+real-only (non-co) path: each step runs one video DiT forward on the evolving
+latents (per-token timestep, history pinned to first-frame latents) and one
+real-only action forward that consumes that step's history-frame video K/V.
 """
 
 import math
@@ -115,7 +115,6 @@ class KairosWAM:
         context: torch.Tensor,
         context_mask: torch.Tensor | None,
         proprio: torch.Tensor,
-        latent_action_noise: torch.Tensor,
         real_action_noise: torch.Tensor,
         num_steps: int = 5,
         benchmark: str | None = None,
@@ -123,8 +122,16 @@ class KairosWAM:
         cfg_scale: float = 1.0,
         negative_context: torch.Tensor | None = None,
         negative_context_mask: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Official joint loop (infer_video_action_joint).
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Official joint loop (infer_video_action_joint), real-only semantics.
+
+        Mirrors the official non-co-denoise path: the action DiT denoises the
+        real (UAS-256) stream alone — no latent co-run — and each step runs
+        one video DiT forward on the evolving latents (per-token timestep,
+        history pinned to first-frame latents) followed by one action forward
+        that consumes that step's video K/V restricted to history-frame
+        tokens (official joint flags: video_attend_action=False,
+        action_attend_video_mode='history').
 
         Video scheduler: shift=5, sigma_min=0, extra_one_step, exponential
         shift with mu=1.609 (official WAM constructor); its shift is then
@@ -145,10 +152,9 @@ class KairosWAM:
         if seed is not None:
             generator = torch.Generator(device=self.device).manual_seed(seed)
             future_noise = torch.randn(future_noise.shape, device=self.device, dtype=self.dtype, generator=generator)
-            latent_noise = torch.randn(latent_action_noise.shape, device=self.device, dtype=self.dtype, generator=generator)
             real_noise = torch.randn(real_action_noise.shape, device=self.device, dtype=self.dtype, generator=generator)
         else:
-            latent_noise, real_noise = latent_action_noise, real_action_noise
+            real_noise = real_action_noise
 
         history_frames = history_latents.shape[2]
         latents = torch.cat((history_latents, future_noise), dim=2)
@@ -156,6 +162,7 @@ class KairosWAM:
         latent_h, latent_w = latents.shape[3], latents.shape[4]
         patch_h, patch_w = self.video.patch_size[-2], self.video.patch_size[-1]
         tokens_per_frame = ((latent_h + patch_h - 1) // patch_h) * ((latent_w + patch_w - 1) // patch_w)
+        video_history_tokens = history_frames * tokens_per_frame
 
         video_scheduler = FlowMatchScheduler(
             shift=5.0, sigma_min=0.0, extra_one_step=True,
@@ -168,7 +175,7 @@ class KairosWAM:
         action_scheduler = FlowMatchScheduler(shift=5.0, sigma_min=0.0, extra_one_step=True)
         action_scheduler.set_timesteps(num_steps, denoising_strength=1.0)
 
-        latent_a, real_a = latent_noise, real_noise
+        real_a = real_noise
         # SWA/DSWA masks depend only on shapes; build once, reuse every step
         # (BlockMask on GPU, else dense bool).
         video_masks = self.video.build_masks(total_frames, tokens_per_frame, history_frames)
@@ -188,9 +195,9 @@ class KairosWAM:
             latents[:, :, :history_frames] = history_latents
 
             timestep_action = action_scheduler.timesteps[progress_id].to(device=self.device, dtype=self.dtype).unsqueeze(0)
-            latent_velocity, real_velocity = self.action(
-                latent_a, real_a, timestep_action, context, context_mask, proprio, cache, benchmark,
+            real_velocity = self.action(
+                real_a, timestep_action, context, context_mask, proprio, cache, benchmark,
+                video_history_tokens,
             )
-            latent_a = action_scheduler.step(latent_velocity, progress_id, latent_a)
             real_a = action_scheduler.step(real_velocity, progress_id, real_a)
-        return latents[:, :, history_frames:], latent_a, real_a
+        return latents[:, :, history_frames:], real_a

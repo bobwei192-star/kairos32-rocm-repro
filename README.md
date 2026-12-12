@@ -65,10 +65,11 @@ PYTHONPATH=src venv-rocm10/bin/python scripts/ab_flex_vs_sdpa.py
 
 在同一进程内加载官方 `Simple_Multi_DIT_Wrapper`（strict 加载 missing=0/unexpected=0，参数量 5,403,452,192 与 checkpoint 精确一致）与本实现，同输入同权重对比（`scripts/official_numerical_check.py`，结果 `results/official_numerical_check.json`）：
 
-| 指标 | 首测 | 修复后 |
-|---|---|---|
-| 单步视频速度场 rel_l2 | 1.413 | **0（bit-exact，max_abs=0）** |
-| 5 步联合循环 future latents rel_l2 | 1.854 | **1.05e-2** |
+| 指标 | 首测 | 修复后 | real-only 对齐后 |
+|---|---|---|---|
+| 单步视频速度场 rel_l2 | 1.413 | **0（bit-exact，max_abs=0）** | 0（bit-exact） |
+| 5 步联合循环 future latents rel_l2 | 1.854 | 1.05e-2 | **1.05e-2** |
+| 5 步联合循环 real action rel_l2 | 0.630（结构性） | 0.630（结构性） | **7.2e-3**（norm 968.92 vs 968.69，max_abs=0.5 即 bf16 量化级） |
 
 首测发现并修复 4 个真实 bug（各自官方依据 file:line 见 progress.md 03:58 条目）：
 
@@ -77,11 +78,13 @@ PYTHONPATH=src venv-rocm10/bin/python scripts/ab_flex_vs_sdpa.py
 3. RMSNorm 未按官方 kernel 在 fp32 内完成 `x_hat*weight` 再单次 cast。
 4. t-调制链未按官方 fp32 autocast + 单次 cast 对齐。
 
-**剩余结构性差异（如实声明，非 bug）**：官方非 co-denoise 联合循环 action 只跑 real 单域、video 在 mixed 层可见 action K/V；我们的 cache 架构 video 不见 action、action 为 latent+real 双流 co-run（对应官方 co-denoise 路径语义）。因此上表 5 步联合对比的残差 1.05e-2 与 real action 的差异来自该架构取舍；视频流本身 bit-exact。本文所有性能数字测量的是本实现的架构，速度数字不受此影响，语义对齐路线（real-only + action 可见性对齐官方）列为下一步。
+随后按官方 real-only 联合循环语义重写 action 路线（progress.md 11:03 条目）：`predict_action` 去掉 latent co-run（官方非 co 路径只有 real 单域流），action 侧只消费当前步 video K/V 的 **history 帧** token（官方联合 flags `video_attend_action=False`、`action_attend_video_mode='history'`：mixed 层 action 只见 history 视频、GATED 层不见视频）。两段式（video 先行 → cache → action）与官方逐层联合在数学上严格等价，因为 video 从不 attend action，官方 mixed 注意力可分解为逐流计算。这一步顺带揪出**第 5 个 bug**：`ActionDiT.forward` 给 `block.project` 传的是时间嵌入 `t` 而非 `t_mod`（调制错误地经 broadcast 加到全部 6 个 chunk 上）——此前所有 action 输出的调制都是错的，逐层探针（`scripts/official_action_probe.py`：encoder/freqs/权重/输入全部 bit-exact、唯独 q 在 block0 即发散）定位。修复后 real action rel_l2 从 0.630 → **7.2e-3**。
+
+**video-stream 等价性依据**：官方 mixed 层中 video 部分输出与纯 video 前向完全一致（video 不 attend action），crosscheck 实测 0.0。
 
 ## 边界与已知问题（读数字前必读）
 
-- **语义正确性**：视频 DiT 已达 bit-exact（见上）；联合循环存在已声明的结构性差异。e2e 用的是合成渐变视频（本机无机器人数据集），画面纹理状不代表模型语义失效，但也不能证明端到端语义正确。
+- **语义正确性**：视频 DiT bit-exact；联合循环已按官方 real-only 语义对齐（real action rel_l2 7.2e-3，见上）。e2e 用的是合成渐变视频（本机无机器人数据集），画面纹理状不代表模型语义失效，但也不能证明端到端语义正确。
 - 性能数字均未用 flash-attn/SageAttention；GDN state 走 float32、RoPE 走 float64 complex，这两处不随模型 dtype 缩。
 - flex/SDPA 阈值（4096）介于两个实测点之间，精确交叉点未测。
 - `causal_conv1d` 编译版未安装（ROCm 编译风险），FLA 的 PyTorch 回退足够。

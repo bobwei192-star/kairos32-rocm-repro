@@ -10,3 +10,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 venv/
+
+# LIBERO/simulator envs (installed via upstream setup.py; large downloads)
+tools/closed_loop_benchmarks/

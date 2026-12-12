@@ -22,15 +22,14 @@ def forward_once(engine: KairosWAM, shapes: dict, steps: int):
     context = torch.randn(1, shapes["context_tokens"], 4096, device=engine.device, dtype=engine.dtype)
     mask = torch.ones(1, 1, 1, shapes["context_tokens"], dtype=torch.bool, device=engine.device)
     proprio = torch.randn(1, 1, 256, device=engine.device, dtype=engine.dtype)
-    latent_noise = torch.randn(1, shapes["action_horizon"], 32, device=engine.device, dtype=engine.dtype)
     real_noise = torch.randn(1, shapes["action_horizon"], 256, device=engine.device, dtype=engine.dtype)
     start = time.perf_counter()
-    latent, real, _ = engine.predict_action(
-        history, future, context, mask, proprio, latent_noise, real_noise,
+    real = engine.predict_action(
+        history, future, context, mask, proprio, real_noise,
         num_steps=steps, seed=0,
     )
     elapsed = time.perf_counter() - start
-    return elapsed, latent, real
+    return elapsed, real
 
 
 def main() -> None:
@@ -68,12 +67,12 @@ def main() -> None:
         "context_tokens": args.context_tokens,
         "action_horizon": args.action_horizon,
     }
-    first_elapsed, latent, real = forward_once(engine, shapes, args.steps)
-    if not (torch.isfinite(latent).all() and torch.isfinite(real).all()):
+    first_elapsed, real = forward_once(engine, shapes, args.steps)
+    if not torch.isfinite(real).all():
         raise RuntimeError("non-finite action output")
     times = [first_elapsed]
     for _ in range(max(0, args.repeats - 1)):
-        elapsed, latent, real = forward_once(engine, shapes, args.steps)
+        elapsed, real = forward_once(engine, shapes, args.steps)
         if not (torch.isfinite(latent).all() and torch.isfinite(real).all()):
             raise RuntimeError("non-finite action output on repeat")
         times.append(elapsed)
@@ -93,7 +92,6 @@ def main() -> None:
         "gpu_free_before_bytes": free_before,
         "gpu_free_after_bytes": free_after,
         "peak_allocated_bytes": torch.cuda.max_memory_allocated(),
-        "output_latent_norm": float(latent.float().norm()),
         "output_real_norm": float(real.float().norm()),
         "finite": True,
     }

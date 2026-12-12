@@ -125,22 +125,20 @@ def main() -> None:
     report["future_latent_frames"] = future_latent_frames
 
     proprio = torch.zeros(1, 1, 256, device=device, dtype=dtype)
-    latent_noise = torch.randn(1, args.action_horizon, 32, device=device, dtype=dtype, generator=generator)
     real_noise = torch.randn(1, args.action_horizon, 256, device=device, dtype=dtype, generator=generator)
 
     start = time.perf_counter()
     with torch.inference_mode():
-        future_latent, latent_action, real_action = engine.predict_action(
+        future_latent, real_action = engine.predict_action(
             history_latent.unsqueeze(0), future_noise, context, context_mask,
-            proprio, latent_noise, real_noise, num_steps=args.steps, seed=args.seed,
+            proprio, real_noise, num_steps=args.steps, seed=args.seed,
         )
     report["predict_seconds"] = time.perf_counter() - start
     print(f"[stage] predicted elapsed={report['predict_seconds']:.1f}s", flush=True)
     report["future_latent_shape"] = list(future_latent.shape)
-    report["latent_action_norm"] = float(latent_action.float().norm())
     report["real_action_norm"] = float(real_action.float().norm())
     report["outputs_finite"] = bool(
-        torch.isfinite(future_latent).all() and torch.isfinite(latent_action).all() and torch.isfinite(real_action).all()
+        torch.isfinite(future_latent).all() and torch.isfinite(real_action).all()
     )
 
     # Decode the predicted future latent back to RGB for a visual artifact.
