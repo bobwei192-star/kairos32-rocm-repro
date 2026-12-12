@@ -34,7 +34,7 @@ import torch
 REPO = Path("/home/aaa/kairos32-rocm-repro")
 sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(REPO / "scripts"))
-sys.path.insert(0, str(REPO / "upstream" / "kairos32-official"))
+sys.path.insert(0, str(REPO / "upstream" / "kairos-main"))
 
 from kairos_rocm.pipeline import KairosWAM  # noqa: E402
 from kairos_rocm.text_encoder import QwenTextEncoder  # noqa: E402
@@ -49,12 +49,20 @@ def _stub_package(name: str, path: Path) -> None:
     sys.modules[name] = module
 
 
+# The VAE lives in kairos-main; the official UAS stats/image-transform live in
+# kairos32-official.  Both install a top-level `kairos` package, so load the
+# VAE first and then re-point sys.modules["kairos"] at the official tree.
+from kairos.modules.vaes.wan_video_vae import WanVideoVAE38  # noqa: E402
+
 _OFFICIAL = REPO / "upstream" / "kairos32-official" / "kairos"
 _stub_package("kairos", _OFFICIAL)
 _stub_package("kairos.datasets", _OFFICIAL / "datasets")
 _stub_package("kairos.datasets.uas_wholebody", _OFFICIAL / "datasets" / "uas_wholebody")
 _stub_package("kairos.inference", _OFFICIAL / "inference")
-from kairos.datasets.uas_wholebody.stats import normalize_q1_q99  # noqa: E402
+from kairos.datasets.uas_wholebody.stats import (  # noqa: E402
+    denormalize_q1_q99,
+    normalize_q1_q99,
+)
 from kairos.inference.image_transform import Video_Resize_To_Target_WH  # noqa: E402
 
 # kairos/datasets/lerobot_posttrain_dataset.py:39 (its module pulls the heavy
@@ -85,7 +93,6 @@ class Policy:
         self.stats = json.loads(STATS_PATH.read_text())
         self.state_mask = np.array([i in LIBERO_ACTIVE for i in range(256)], bool)
 
-        from kairos.modules.vaes.wan_video_vae import WanVideoVAE38
         print("[load] vae ...", flush=True)
         t0 = time.perf_counter()
         vae_state = torch.load(VAE_PATH, map_location="cpu", weights_only=True)
@@ -103,7 +110,7 @@ class Policy:
         del text_encoder
         torch.cuda.empty_cache()
         print(f"[load] context {list(self.context.shape)} "
-              f"mask {list(self.context_mask.shape)} "
+              f"mask {None if self.context_mask is None else list(self.context_mask.shape)} "
               f"{time.perf_counter()-t0:.1f}s", flush=True)
 
         print("[load] dit checkpoint ...", flush=True)
@@ -122,8 +129,8 @@ class Policy:
         image = Image.open(io.BytesIO(png_bytes)).convert("RGB")
         frames = torch.from_numpy(np.array(image, dtype=np.uint8)).permute(2, 0, 1)[None]
         resized = self.resize(dict(video_frames=frames, target_resize_wh=TARGET_WH))
-        frame = resized["video_frames"][0].to(self.device, self.dtype).float() / 127.5 - 1.0
-        video_rgb = frame.unsqueeze(1)  # [C, 1, H, W] (official encode items are [C,T,H,W])
+        frame = (resized["video_frames"][0].to(self.device, self.dtype).float() / 127.5 - 1.0)
+        video_rgb = frame.unsqueeze(1).to(self.dtype)  # [C, 1, H, W] (official encode items are [C,T,H,W])
         with torch.inference_mode():
             latent = self.vae.encode([video_rgb], self.device)[0]  # [48, Lt, h, w]
         return latent.unsqueeze(0).to(self.dtype)
@@ -169,8 +176,8 @@ class Policy:
         # stats before returning (gripper slot 32 keeps its own 0-1 scale;
         # inactive slots return 0).
         from kairos.datasets.uas_wholebody.stats import denormalize_q1_q99
-        physical = denormalize_q1_q99(values, self.stats["action"],
-                                      self.state_mask[None].copy())
+        action_mask = np.broadcast_to(self.state_mask, values.shape).copy()
+        physical = denormalize_q1_q99(values, self.stats["action"], action_mask)
         if not np.isfinite(physical).all():
             raise RuntimeError("non-finite denormalized action")
         return dict(benchmark=self.benchmark_head, checkpoint=self.checkpoint,
