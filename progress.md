@@ -2,6 +2,13 @@
 
 追加式记录。每条包含时间、事实、证据/命令。未完成项不写“已完成”。
 
+## 2026-12-20 12:00 — 仓库同步推送（882fb1a）：HD 全量批测入库 + 上游互动记录
+
+- 上游 12-18 后无新动静（#6/#7/#8 零新评论，main 仍 bdb03b7，两 PR 均 OPEN）。
+- 推送 origin main：HD 全量批测证据（174 文件：4 suite × 10 任务 × 2 ep + 补跑的 jsonl/log/mp4，61MB）、demo_spatial t0-t3 交互演示录像、.pr_retest/RETEST_REPORT.md（PR#6 等价性对拍报告）、清理旧 256 基线 mp4；README 新增"全量批测"表（spatial 20/20、object 20/20、goal 15/20、libero_10 1/10，HD 渲染不改变成功率）与"上游互动"节（PR #6/#7、issue #8→bdb03b7 修复确认）。198 files，commit 882fb1a。
+- 未入库（调试产物）：MJDATA.TXT/MJMODEL.TXT/mjmodel.{xml,mjb}、.pr_retest 工作文件（pycache/out/shim.*）。
+- policy server 8008 与 shim 18008 再次重启（后台任务方式；后台 observer 有 24h 寿命限制，长会话会到期被清，属已知模式）。
+
 ## 2026-12-18 21:40 — 上游 main 推进 bdb03b7（修复 issue #8）：复测确认 + 端到端跑通；PR #6/#7 无需更新
 
 - **上游修复**：SpursLipu 按 issue #8 修复（bdb03b7）：`bound_run`/`reference.json` 改为支持发布件 checkpoint、normalization 改用 repo 打包 stats；新 env `KAIROS_CHECKPOINT_PROFILE`（默认 Generalist）替代 `KAIROS_NATIVE_PROFILE`，`native_model_identity` 改名 `model_identity`。维护者在 #8 点名要求拉最新 main 复测。
