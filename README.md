@@ -4,7 +4,7 @@
 
 **2026-12-12 更新**：官方 3.2 完整推理/训练代码已公开（[kairos-agi/kairos32](https://github.com/kairos-agi/kairos32)）。模型卡写的 `kairos-model` 仓库 404 是链接笔误（[Issue #65](https://github.com/kairos-agi/kairos-sensenova/issues/65) 记录）。我们已把独立实现与官方 3.2 源码逐条对拍，**13 项推理契约全部一致或语义等价**（scheduler、GDN、RoPE、文本 97-token、VAE38 选型、Head、unpatchify、联合循环、CFG、history 重钉、flex 路线），详见 [results/official_contract_comparison.md](results/official_contract_comparison.md)。
 
-当前结果一句话：**bf16、5 步去噪下，9 帧小分辨率从 10.671s 优化到 3.015s（3.54×），官方 demo 规模（480×832、21 latent 帧、8190 token）单周期 39.17s；按官方部署语义（SimpleWAM + mutual co-denoise + 物理 FPS RoPE）跑通 LIBERO 闭环，libero_spatial 5 任务从旧语义 0/5 → 5/5 全成功**，全程输出 finite，峰值显存 21.88GB / 62GB。
+当前结果一句话：**bf16、5 步去噪下，9 帧小分辨率从 10.671s 优化到 3.015s（3.54×），官方 demo 规模（480×832、21 latent 帧、8190 token）单周期 39.17s；按官方部署语义（SimpleWAM + mutual co-denoise + 物理 FPS RoPE）跑通 LIBERO 闭环，libero_spatial 5 任务从旧语义 0/5 → 5/5 全成功，全量 4 suite 批测 spatial 20/20、object 20/20、goal 15/20、libero_10 1/10（HD 渲染不改变成功率）**，全程输出 finite，峰值显存 21.88GB / 62GB。
 
 ## 环境与组件
 
@@ -103,6 +103,25 @@ PYTHONPATH=src venv-rocm10/bin/python scripts/ab_flex_vs_sdpa.py
 | t4 黑碗（柜顶抽屉→盘上） | false | **true** | 147 | 7 |
 
 旧批测（`results/libero_batch_t{0-4}_ep0.jsonl`，real-only 联合循环 + 整数 RoPE）为 0/5；换成官方部署语义后同一协议 **5/5**。旧跑法还有个批测级 bug：服务端把启动时 `--prompt` 固定用于所有请求（5 个任务共用一条指令）——现按官方合同逐请求编码。
+
+## LIBERO 闭环全量批测（2026-12-14，512 渲染 → 策略 256）
+
+全量 4 suite（各 10 任务 × episode 0/1 + 少量 seed 补跑），渲染 512×512、策略输入 INTER_AREA 缩回 256×256，其余协议与上节完全一致。结果文件 `results/libero_hd_libero_{spatial,object,goal,10}_t{0-9}[_ep1|_seed1].jsonl`（+ 逐跑 `.log` 与标注 mp4）：
+
+| suite | ep0 | ep1 | 合计 | 备注 |
+|---|---|---|---|---|
+| libero_spatial | 10/10 | 10/10 | **20/20** | |
+| libero_object | 10/10 | 10/10 | **20/20** | |
+| libero_goal | 8/10 | 7/10 | **15/20** | t5/t9 另有 seed=1 补跑 0/2（该两任务对此 seed 不稳） |
+| libero_10 | 1/10 | – | **1/10** | 长程组合任务，与 256 基线一致 |
+
+结论：**HD 渲染 + 缩回不改变成功率**（与 12-13 256 基线逐 suite 相同），仅提升录像可读性。
+
+## 上游互动（kairos-agi/kairos32）
+
+- **PR #6**：官方 `run_libero.py` 增 `--record-video`/`--live`（原生 256 观测直接录制，策略管线零改动），mock-env 逐字节等价对拍见 `.pr_retest/RETEST_REPORT.md`。
+- **PR #7**：`--native-view` demo 交互 viewer（Wayland GLFW/hard_reset/FREE 相机三修复，全部 scoped 到 flag）。
+- **Issue #8 → 已修复**：我们报告发布件 checkpoint 过不了 `bound_run`/`reference.json` 字节数门禁且 header 缺 normalization metadata；上游 bdb03b7 改为直接支持发布件 + repo 打包 stats，已在本机复测确认（bound_run/model_identity/normalization_identity 全过 + 端到端闭环跑通）。
 
 ## 边界与已知问题（读数字前必读）
 

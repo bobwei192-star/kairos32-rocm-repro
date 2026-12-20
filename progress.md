@@ -2,6 +2,34 @@
 
 追加式记录。每条包含时间、事实、证据/命令。未完成项不写“已完成”。
 
+## 2026-12-18 21:40 — 上游 main 推进 bdb03b7（修复 issue #8）：复测确认 + 端到端跑通；PR #6/#7 无需更新
+
+- **上游修复**：SpursLipu 按 issue #8 修复（bdb03b7）：`bound_run`/`reference.json` 改为支持发布件 checkpoint、normalization 改用 repo 打包 stats；新 env `KAIROS_CHECKPOINT_PROFILE`（默认 Generalist）替代 `KAIROS_NATIVE_PROFILE`，`native_model_identity` 改名 `model_identity`。维护者在 #8 点名要求拉最新 main 复测。
+- **复测确认（发布件 native，无绕过）**：bound_run ✓（不再 Wrong checkpoint）、model_identity ✓（kairos 源快照校验，注意 manifest 更新后需同步拉 wam_checkpoint_meta.py/policy.py）、normalization_identity ✓（发布件直接算，不再依赖 header metadata）。端到端：bdb03b7 原版 run_libero.py + shim（仅注入本地 server 缺的 health 记账字段，checkpoint 门禁全 native）→ libero_spatial t0 30 步跑通、result_semantics 全链通过、记录含新 model_snapshot_sha256/normalization_identity。已回帖 #8：issues/8#issuecomment-7841649853。
+- **PR 结论：代码无需更新**。bdb03b7 未动 run_libero.py，#6/#7 均 MERGEABLE；#6 已有等价性复测报告（12-16，mock-env 逐字节对拍 + 端到端，head 7b01a8c，报告在 .pr_retest/RETEST_REPORT.md）。#7（viewer）与本修复无交集。
+- **运维**：server 8008 再次被会话清理杀死；nohup 方式在沙箱里同样活不过命令结束——必须用工具后台任务（run_in_background）方式启动才能存活。已重启（35ac7505），shim 18008 在跑（89eaad1）。
+
+## 2026-12-16 10:10 — PR #6/#7 拆分落地 + 上游 issue #8（reference.json 漂移）
+
+- **拆分执行**（维护者建议 + 用户批准）：PR #6 收窄为 benchmark-safe 录制（v3 commit 7b01a8c：只留 --record-video/--live，diff 不再碰 env 创建/reset，无 flag 时策略管线逐字节不变）；viewer 拆为独立 PR **#7**（分支 native-libero-demo-viewer，commit 1d3ca8b：--native-view + Wayland GLFW/hard_reset/FREE 相机三修复全部 scoped 到 flag），正文声明两 diff 互相独立可单独合入。#6 拆分说明评论：pull/6#issuecomment-7756344283。
+- **录制-only v3 复验**：默认路径端到端 ✓；--record-video mp4 512×336（原生 256 渲染）✓。
+- **上游 issue #8 已提**：https://github.com/kairos-agi/kairos32/issues/8 —— 发布件 Generalist checkpoint（HF/ModelScope，21,614,051,064 B，SHA 与模型卡一致）比 reference.json 期望（full 21,614,060,680 / portable 21,614,052,408）小 1,344/1,176 B → bound_run "Wrong checkpoint for selected native profile"；且发布件 header __metadata__ 只有 "format"，缺 qworld_uas_normalization / qworld_rc50_action_target_contract → normalization_binding 无法从发布件重建（打包的 Generalist normalization stats 与 manifest 校验倒是过的）。附复现与建议方向（更新 reference.json 或给发布件评测留逃生门）。
+
+## 2026-12-16 09:50 — PR #6 评审往返：按反馈收窄为 256 原生录制 + demo viewer；HD 批测全量完成
+
+- **上游评审**（SpursLipu, 2026-12-15）：欢迎功能，但担心 ① HD 渲染缩回 256 可能改变策略输入 ② hard_reset=False 影响评测行为；建议录制用原生 256 观测、HD/viewer 定位为 demo/debug。
+- **v2 commit 692562b 已推**（分支 native-libero-viewer，PR 标题/正文经 REST PATCH 更新——gh pr edit 撞 GraphQL projectCards 弃用报错）：整体删除 `--render-size`（HD 渲染不再出现在 PR 里），`--record-video`/`--live` 直接用策略同款原生 256×256 观测张量写 mp4/jpg（输入路径零改动）；`hard_reset=False` 严格绑定 `--native-view`，其余路径保持 stock hard_reset=True。回复评论：https://github.com/kairos-agi/kairos32/pull/6#issuecomment-7756255069。
+- **v2 复验**（server 重启后）：默认行为端到端 ✓；`--record-video` mp4 512×336（=原生 256 渲染 + 80px 标注边）✓。
+- **HD 批测全量完成**（512 渲染→策略 256，results/libero_hd_*）：spatial ep0 10/10 + ep1 10/10；object ep0 10/10 + ep1 10/10；goal ep0 8/10 + ep1 7/10（另 t5/t9 seed1 补跑 0/2）；libero_10 1/10。与 256 渲染基线（10/10、10/10、8/10、1/10）一致——HD 渲染不影响成功率。
+- **运维插曲**：批测收尾后 policy server（8008）与批跑进程全部消失；用 venv_whl_next（torch 2.15.0+rocm10.4.0a20261204，HIP）重启 `scripts/libero_policy_server.py` 恢复。之前一次"复验失败"实为 server 已死导致的 RemoteDisconnected，非补丁问题。
+
+## 2026-12-14 19:45 — 上游 PR #6：run_libero.py 原生实时 viewer + HD 渲染 + 录制
+
+- **PR 已发**：https://github.com/kairos-agi/kairos32/pull/6（分支 bobwei192-star:native-libero-viewer，commit ed9aa9c 经 contents API 直传，fork main=76533f0 与上游一致）。官方 run_libero.py 新增 4 个 opt-in 参数，默认行为逐字节不变：`--native-view`（launch_passive 实时窗口 + 20Hz 墙钟节流 + 跑完保持开窗）、`--render-size`（默认 256；≠256 时策略输入 INTER_AREA 缩回 256）、`--record-video`（标注 mp4）、`--live`（latest.jpg 原子写 + preview.mp4 每 chunk 刷新）。
+- **三个 robosuite/MuJoCo viewer 坑（PR 正文逐条）**：① Wayland 会话 pyGLFW wheel 自动加载 wayland-only libglfw 鼠标崩 → import glfw 前 `PYGLFW_LIBRARY_VARIANT=x11` + pop WAYLAND_DISPLAY；② robosuite 默认 hard_reset=True 每次 reset 重建 MjSim → viewer 绑死旧对象画面冻结 → native-view 时 hard_reset=False；③ viewer 必须喂解包的 `env.sim.model._model/_data`，且相机必须 FREE（FIXED 忽略一切鼠标交互）——从 agentview 位姿（cam_pos0/cam_mat0）种子出 FREE 相机，起始视角与策略一致且可拖动缩放。
+- **本机验证（ shim 代理法）**：官方 PolicyClient/semantics 对响应字段要求严（evaluation_protocol/action_output_head/health_semantics 全链校验），本机 ROCm server 缺官方记账字段 → /tmp/official_shim.py 薄代理（18008→8008）注入协议字段后三场景全过：A 默认行为无改动端到端；B `--native-view --render-size 512 --record-video` 交互窗口 + 1024×592 mp4 + SIGINT 优雅收尾；C `--live` 产出 latest.jpg/preview.mp4。附带发现：官方 Generalist reference.json 的 checkpoint_bytes（21,614,060,680 / portable 21,614,052,408）与 HF/ModelScope 发布件（21,614,051,064）差 1,344/1,176 字节，bound_run 字节数门禁过不去（发布件 header metadata 也无 qworld_uas_normalization，仅 'format'）——shim 用打包 normalization 文件算 identity 绕过，未向上游报（可能是 reference 滞后）。
+- 本机增强脚本 scripts/libero_closed_loop.py 同款能力（FREE 相机拖动已由用户实机确认）。
+
 ## 2026-12-13 04:05 — 任务 C：部署语义对拍 Test 3 通过 + server 冒烟 + 批测启动
 
 - **对拍 Test 3（官方 infer_action 逐行复刻 vs predict_action_deploy）通过**：real action rel_l2=1.28e-2 / max_abs=0.102（norm 45），co-latent rel_l2=1.66e-2；残差来源=视频 prefill 注意力后端差异（我们 dense SDPA vs 官方 flex BlockMask，448<4096 不走 flex）经 5 步 co-denoise 耦合传播，与 Test 2 的 7.2e-3 同类同量级。部署循环 0.57s vs 官方复刻 1.45s（2.5×，单视频 prefill 收益）。results/official_numerical_check.json。
@@ -388,3 +416,17 @@
 - 本地 checkpoint 的 `kairos_wam_switches` 元数据开关状态未复核。
 - flex/SDPA 阈值交叉点（1950–8190 token 之间）精确值〔待实测〕（scripts/measure_flex_crossover.py 已就绪）。
 - causal_conv1d 编译版未安装：ROCm 编译有风险，FLA 的 PyTorch 回退已足够，留作可选优化。
+## 13:01 HD 录像素材批跑（libero_spatial/object/goal ×10 任务）
+- 画质修复：libero_closed_loop.py 渲染从 256×256 提到 512×512 原生分辨率（此前 256 渲染 + INTER_NEAREST 2× 放大导致模糊）；策略输入单独 INTER_AREA 缩回 256×256（服务器 target 512×256 不变，成功率不受影响）。
+- 冒烟 spatial t0 成功（73 步）；全量批跑 30 任务：29/30 成功。
+- 失败 2 个（均 220 步上限未完成）：libero_goal t5 push_the_plate_to_the_front_of_the_stove、t9 put_the_wine_bottle_on_the_rack。
+- 素材：results/libero_hd_<suite>_t<N>_ep0.mp4（1024×592，双视角，含任务名/步数/成功标注）。
+- 补跑：goal t5/t9 换 seed 1 重试仍失败（均 220 步上限），判定为该 checkpoint 的薄弱任务，素材合集用其余 28 段成功片段。
+## HD 素材第二批（libero_10 ×10 + 三 suite ep1）
+- libero_10 全任务：1/10 成功（仅 LIVING_ROOM_SCENE6 白马克杯放盘子），9 个失败（多目标/微波炉等复杂任务，220 步上限）——该 checkpoint 对 libero_10 明显偏弱。
+- ep1（第 2 初始摆位）：spatial 9/10（t9 220 步压线成功）、object 10/10、goal 7/10（t0 开抽屉、t5 推盘、t9 酒瓶架失败）。
+- 素材总量：成功片段 28(ep0) + 27(本批) = 55 段，均在 results/（libero_hd_*.mp4）。
+## 14:52 原生实时仿真窗口（--native-view）
+- 发现本机有显示会话（DISPLAY=:0 / wayland-0），mujoco 2.3.7 自带 mujoco.viewer.launch_passive 可用。
+- libero_closed_loop.py 新增 --native-view：launch_passive(env.sim.model._model, env.sim.data._data)（robosuite 1.4 binding_utils 包装器需取 _model/_data），execute_chunk 内每步 sync 并节流至墙钟 20Hz，finally 中 close。
+- 实测 spatial t0 端到端成功（73 步），窗口可自由拖动相机/缩放。

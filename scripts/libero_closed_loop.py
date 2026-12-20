@@ -45,7 +45,8 @@ def png_bytes(image) -> bytes:
     return buffer.getvalue()
 
 
-def execute_chunk(env, predictions, anchor, observation, step_limit, frames=None, wrist_frames=None):
+def execute_chunk(env, predictions, anchor, observation, step_limit, frames=None,
+                  wrist_frames=None, live_hook=None, viewer=None):
     predictions = np.asarray(predictions)
     if predictions.ndim != 2 or predictions.shape[1] != 256 or not len(predictions):
         raise ValueError("Expected a nonempty LIBERO UAS action chunk [T,256]")
@@ -53,6 +54,7 @@ def execute_chunk(env, predictions, anchor, observation, step_limit, frames=None
         raise ValueError("Execution limit must fit the predicted action chunk")
     success, done, used = False, False, 0
     for prediction in predictions[:step_limit]:
+        step_start = time.monotonic() if viewer is not None else None
         current = state_from_observation(observation)
         command = decode_action(prediction, anchor, current)
         observation, _, done, _ = env.step(command.tolist())
@@ -61,14 +63,31 @@ def execute_chunk(env, predictions, anchor, observation, step_limit, frames=None
             frames.append(np.ascontiguousarray(observation["agentview_image"][::-1, ::-1]))
         if wrist_frames is not None:
             wrist_frames.append(np.ascontiguousarray(observation["robot0_eye_in_hand_image"][::-1, ::-1]))
+        if live_hook is not None:
+            live_hook(observation)
+        if viewer is not None:
+            # Canonical launch_passive usage: sync from the loop that steps physics,
+            # and throttle to wall-clock ~20Hz.
+            if viewer.is_running():
+                viewer.sync()
+            delay = 0.05 - (time.monotonic() - step_start)
+            if delay > 0:
+                time.sleep(delay)
         success = bool(env.check_success())
         if success or done:
             break
     return observation, used, success, bool(done)
 
 
-def compose_frame(agentview, wrist, task_name, step, call, gripper, success, zoom=2):
-    """[agentview | wrist] side-by-side, zoomed, with status annotations."""
+def policy_view(image):
+    """Downsample one rendered view to the 256x256 policy input size."""
+    import cv2
+    return cv2.resize(np.ascontiguousarray(image[::-1, ::-1]), (256, 256),
+                      interpolation=cv2.INTER_AREA)
+
+
+def compose_frame(agentview, wrist, task_name, step, call, gripper, success, zoom=1):
+    """[agentview | wrist] side-by-side at native render resolution, with status annotations."""
     import cv2
     a = cv2.resize(agentview, (agentview.shape[1] * zoom, agentview.shape[0] * zoom),
                    interpolation=cv2.INTER_NEAREST)
@@ -89,7 +108,7 @@ def compose_frame(agentview, wrist, task_name, step, call, gripper, success, zoo
     return canvas
 
 
-def write_video(path, frames, wrist_frames, task_name, grippers, calls, success, zoom=2, fps=15):
+def write_video(path, frames, wrist_frames, task_name, grippers, calls, success, zoom=1, fps=15):
     import cv2
     canvas0 = compose_frame(frames[0], wrist_frames[0], task_name, 0, 0, grippers[0], success, zoom)
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps,
@@ -115,6 +134,15 @@ def main():
     p.add_argument("--denoising-steps", type=int, choices=[5], default=5)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--url", default="http://127.0.0.1:8008")
+    p.add_argument("--live", action="store_true",
+                   help="Write a live preview (latest.jpg refreshed every step, "
+                        "preview.mp4 refreshed after each policy chunk) while running")
+    p.add_argument("--live-dir", default="results/live")
+    p.add_argument("--native-view", action="store_true",
+                   help="Open a real-time MuJoCo viewer window (requires a display); "
+                        "simulation runs at wall-clock 20Hz")
+    p.add_argument("--no-video", action="store_true",
+                   help="Skip mp4 recording and frame collection entirely (lighter runs)")
     p.add_argument("--output", required=True)
     args = p.parse_args()
     if not 1 <= args.execute_steps <= args.horizon or min(args.episodes, args.max_steps) < 1 \
@@ -124,6 +152,13 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.exists():
         raise FileExistsError(output)
+    if args.native_view:
+        # This desktop session runs Wayland, so pyGLFW auto-loads its bundled
+        # Wayland-only libglfw.so, whose window handling is fragile. The wheel
+        # also bundles an X11 build: select it explicitly before glfw is imported.
+        import os as _os
+        _os.environ["PYGLFW_LIBRARY_VARIANT"] = "x11"
+        _os.environ.pop("WAYLAND_DISPLAY", None)
 
     from libero.libero import benchmark, get_libero_path
     from libero.libero.envs import OffScreenRenderEnv
@@ -149,7 +184,36 @@ def main():
 
     env = OffScreenRenderEnv(
         bddl_file_name=str(Path(get_libero_path("bddl_files")) / task.problem_folder / task.bddl_file),
-        camera_heights=256, camera_widths=256)
+        camera_heights=512, camera_widths=512,
+        # robosuite's hard_reset=True rebuilds the whole MjSim on every reset,
+        # which would leave the native viewer attached to dead objects (frozen
+        # picture). In-place reset keeps the same objects alive for the viewer.
+        hard_reset=not args.native_view)
+    native_viewer = None
+    if args.native_view:
+        import mujoco
+        import mujoco.viewer
+        # robosuite wraps the official bindings; the viewer needs the raw objects.
+        native_viewer = mujoco.viewer.launch_passive(env.sim.model._model, env.sim.data._data)
+        # Free camera seeded from the policy's agentview viewpoint. A FIXED camera
+        # would ignore all mouse interaction; a seeded FREE one starts at the same
+        # vantage but supports drag/zoom like the native viewer.
+        cam_id = mujoco.mj_name2id(env.sim.model._model, mujoco.mjtObj.mjOBJ_CAMERA, "agentview")
+        if cam_id >= 0:
+            import math
+            try:
+                cam = native_viewer.cam
+            except AttributeError:
+                cam = native_viewer._cam
+            model = env.sim.model._model
+            pos = model.cam_pos0[cam_id]
+            view = -model.cam_mat0[cam_id].reshape(3, 3)[:, 2]
+            dist = 0.9
+            cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+            cam.lookat[:] = pos + view * dist
+            cam.distance = dist
+            cam.elevation = math.degrees(math.asin(max(-1.0, min(1.0, float(view[2])))))
+            cam.azimuth = math.degrees(math.atan2(float(view[0]), -float(view[1])))
     try:
         with output.open("x") as log:
             for episode in range(args.episode_offset, args.episode_offset + args.episodes):
@@ -159,18 +223,41 @@ def main():
                 validate_controller(env.robots[0].controller)
                 for _ in range(10):
                     obs, _, _, _ = env.step([0, 0, 0, 0, 0, 0, -1])
+                    if native_viewer is not None and native_viewer.is_running():
+                        native_viewer.sync()
+                if native_viewer is not None and native_viewer.is_running():
+                    native_viewer.sync()
                 started = time.monotonic()
                 steps, calls, success = 0, 0, False
                 def _gripper(o):
                     return float(np.clip(np.abs(np.asarray(o["robot0_gripper_qpos"])).mean() / 0.04, 0, 1))
-                frames = [np.ascontiguousarray(obs["agentview_image"][::-1, ::-1])]
-                wrist_frames = [np.ascontiguousarray(obs["robot0_eye_in_hand_image"][::-1, ::-1])]
-                grippers = [_gripper(obs)]
-                call_ids = [0]
+                frames = [np.ascontiguousarray(obs["agentview_image"][::-1, ::-1])] if not args.no_video else None
+                wrist_frames = [np.ascontiguousarray(obs["robot0_eye_in_hand_image"][::-1, ::-1])] if not args.no_video else None
+                grippers = [_gripper(obs)] if not args.no_video else None
+                call_ids = [0] if not args.no_video else None
+                if args.live:
+                    live_dir = Path(args.live_dir)
+                    live_dir.mkdir(parents=True, exist_ok=True)
+                    def live_hook(o):
+                        import cv2, os as _os
+                        frame = compose_frame(
+                            np.ascontiguousarray(o["agentview_image"][::-1, ::-1]),
+                            np.ascontiguousarray(o["robot0_eye_in_hand_image"][::-1, ::-1]),
+                            task.name, len(frames), calls, _gripper(o), False)
+                        ok, buf = cv2.imencode(".jpg", frame,
+                                               [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+                        if ok:
+                            tmp = live_dir / "latest.jpg"
+                            buf.tofile(str(tmp) + ".tmp")
+                            _os.replace(str(tmp) + ".tmp", str(tmp))
+                else:
+                    live_hook = None
+                if args.live:
+                    live_hook(obs)
                 while steps < args.max_steps and not success:
                     anchor = state_from_observation(obs)
                     image = np.concatenate(
-                        [np.ascontiguousarray(obs[key][::-1, ::-1])
+                        [policy_view(obs[key])
                          for key in ["agentview_image", "robot0_eye_in_hand_image"]], axis=1)
                     uas = request_predict(args.url, "/predict", dict(
                         benchmark="libero",
@@ -185,9 +272,14 @@ def main():
                     obs, used, success, done = execute_chunk(
                         env, uas["action_uas"], anchor, obs,
                         min(args.execute_steps, args.max_steps - steps),
-                        frames=frames, wrist_frames=wrist_frames)
-                    grippers.extend([_gripper(obs)] * used)
-                    call_ids.extend([calls] * used)
+                        frames=frames, wrist_frames=wrist_frames, live_hook=live_hook,
+                        viewer=native_viewer)
+                    if args.live:
+                        write_video(live_dir / "preview.mp4", frames, wrist_frames,
+                                    task.name, grippers, call_ids, success)
+                    if grippers is not None:
+                        grippers.extend([_gripper(obs)] * used)
+                        call_ids.extend([calls] * used)
                     steps += used
                     print(f"[episode {episode}] call {calls} executed {used} steps "
                           f"(total {steps}) success={success}", flush=True)
@@ -207,14 +299,26 @@ def main():
                                   "(SimpleWAM one-step video prefill, mutual co-denoise, physical "
                                   "FPS RoPE, official embodiment-prompt conditioning per request) "
                                   "implemented in kairos_rocm")
-                video_path = output.with_name(f"{output.stem}_ep{episode}.mp4")
-                write_video(video_path, frames, wrist_frames, task.name,
-                            grippers, call_ids, success)
-                result["video"] = str(video_path)
+                if not args.no_video:
+                    video_path = output.with_name(f"{output.stem}_ep{episode}.mp4")
+                    write_video(video_path, frames, wrist_frames, task.name,
+                                grippers, call_ids, success)
+                    result["video"] = str(video_path)
                 log.write(json.dumps(result) + "\n")
                 log.flush()
                 print(json.dumps(result), flush=True)
     finally:
+        if native_viewer is not None:
+            if native_viewer.is_running():
+                print("[viewer] run finished; window stays open until you close it",
+                      flush=True)
+                try:
+                    while native_viewer.is_running():
+                        native_viewer.sync()
+                        time.sleep(1 / 30)
+                except Exception:
+                    pass  # sim torn down during shutdown
+            native_viewer.close()
         env.close()
 
 
