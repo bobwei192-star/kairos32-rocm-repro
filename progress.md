@@ -2,6 +2,13 @@
 
 追加式记录。每条包含时间、事实、证据/命令。未完成项不写“已完成”。
 
+## 2026-12-26 — issue #10 上游回复披露发表协议 → 官方协议（exec 16）复测：结论不变
+
+- **上游披露**（lowestbuaaer, 12-24）：发表数字协议 = predict 36 / execute 16，各 suite 预算 spatial 220 / object 280 / goal 300 / libero_10 520（evaluation/full_suite.py），一键 examples/libero/run.sh；承认 run_libero.py 默认值未文档化。
+- **官方协议复测**（exec 16 + 各 suite 正确预算，episode 0/seed 0）：libero_10 **5/10 且成功集合与 exec 24 完全相同**（t0=279/t1=293/t4=239/t6=219/t7=284；t2/t3/t5/t8/t9 @520 仍败）；goal t5/t9 @300 仍败。结论：预算截断与锚定粒度无关（5/10 稳定），剩余失败是协议无关行为缺口（压-推、精细放置/释放）。已回帖 #10 并主动 offer 3 行文档小 PR（run_libero.py help 指向 run.sh/预算表）：issues/10#issuecomment-8086334349。
+- 证据入库：results/analysis_{goal_t5,goal_t9,libero10_t*}_official_protocol_*.jsonl + mp4。README 新增"官方发表协议复测"节。
+- 待上游：PR #6/#7 评审、#10 回复、（若接受）协议文档小 PR。
+
 ## 2026-12-22 18:30 — 上游 issue #10：libero_10 官方默认 220 步截断长程任务
 
 - 提交 https://github.com/kairos-agi/kairos32/issues/10 ：220 默认下 1/10、400 步重跑 5/10（t4 仅差 7 步压线）、结构性论证（24 步/call × 5-6 call/阶段 ≈ 240-300 步/双物体任务）、剩余 5 失败为精细放置缺口、goal t5/t9 推-动作缺失；向上游提问论文发表数字所用 max-steps/execute_steps，建议在 run_libero.py 帮助文本记录推荐预算。仓库无 Discussions，用 issue（与 #8 一致）。

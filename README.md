@@ -123,6 +123,10 @@ PYTHONPATH=src venv-rocm10/bin/python scripts/ab_flex_vs_sdpa.py
 
 剩余 5 个任务在 400 步下仍失败（t2/t3/t5/t8/t9），共性是**精细放置/收尾动作**：t2 摩卡壶已放上炉灶、灶已点燃，但结束时刻夹爪仍抓着壶未完成释放（step 393 帧证据）；t3/t9 需关抽屉/微波炉门，t5 书入隔层，t8 双壶上灶。另有 goal t5/t9 的 3/3 一致失败：策略用夹爪**从上方下压**代替水平推（推-动作行为缺失）。证据：`results/analysis_*_rerun.jsonl`、`results/analysis_libero10_ms400_t*.jsonl` + mp4。
 
+### 官方发表协议复测（2026-12-26，execute 16）
+
+上游确认发表协议与 `run_libero.py` 默认值不同：predict 36 / **execute 16**、各 suite 预算 spatial 220 / object 280 / goal 300 / libero_10 **520**（`evaluation/full_suite.py`，一键 `examples/libero/run.sh`）。按发表协议重跑（episode 0/seed 0）：libero_10 同样 **5/10，且成功任务集合与 exec 24 完全相同**（t0=279、t1=293、t4=239、t6=219、t7=284）；goal t5/t9 @300 仍败。即：**预算截断结论与锚定粒度无关，剩余失败是协议无关的行为缺口**。证据：`results/analysis_*_official_protocol_*.jsonl`；讨论见上游 issue #10。
+
 ## 上游互动（kairos-agi/kairos32）
 
 - **PR #6**：官方 `run_libero.py` 增 `--record-video`/`--live`（原生 256 观测直接录制，策略管线零改动），mock-env 逐字节等价对拍见 `.pr_retest/RETEST_REPORT.md`。
